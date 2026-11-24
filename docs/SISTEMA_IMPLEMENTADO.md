@@ -91,7 +91,7 @@ Estas historias no pertenecen al Sprint 3 oficial (HU-10 a HU-13); estaban en el
 
 #### Mejoras de la revisión del 23/11 (aporte de Luciana Gutiérrez)
 
-Atienden las observaciones de la revisión con el equipo. Flyway **V32** agrega columnas y tablas nuevas sin borrar datos.
+Atienden las observaciones de la revisión con el equipo. Flyway **V34** agrega columnas y tablas nuevas sin borrar datos.
 
 - **Sesión de una hora.** El token dura 3600 segundos (antes 900). Se puede cambiar con `INDUMOTOS_SESION_SEGUNDOS` (entre 300 y 43200).
 - **Catálogo activo/inactivo.** `catalogo_motocicleta.activo`; `PUT /api/v1/catalogo-motocicletas/{id}/estado` con `{activo}` (requiere `CATALOGO_GESTIONAR`). Una combinación inactiva deja de ofrecerse y de aceptarse en nuevas solicitudes; las motos ya registradas y el registro de guías no cambian.

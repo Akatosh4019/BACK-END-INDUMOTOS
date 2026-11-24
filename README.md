@@ -47,4 +47,4 @@ Al crear una cuenta de Comercial o Facturación, Administración puede enviar ti
 
 ## Mejoras de la revisión del 23/11
 
-Flyway V32 agrega catálogo activo/inactivo, historial de ediciones de solicitudes y el permiso `REPORTES_CONSULTAR`. La sesión dura una hora. Hay nuevas rutas para editar y desactivar ubicaciones, editar solicitudes pendientes, ver el recorrido completo de una moto y consultar reportes de ventas y stock. El detalle está en [docs/SISTEMA_IMPLEMENTADO.md](docs/SISTEMA_IMPLEMENTADO.md).
+Flyway V34 agrega catálogo activo/inactivo, historial de ediciones de solicitudes y el permiso `REPORTES_CONSULTAR`. La sesión dura una hora. Hay nuevas rutas para editar y desactivar ubicaciones, editar solicitudes pendientes, ver el recorrido completo de una moto y consultar reportes de ventas y stock. El detalle está en [docs/SISTEMA_IMPLEMENTADO.md](docs/SISTEMA_IMPLEMENTADO.md).

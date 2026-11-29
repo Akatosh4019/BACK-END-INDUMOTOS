@@ -22,10 +22,14 @@ public class ReporteController {
         this.reportes = reportes; this.rotacion = rotacion;
     }
 
-    /** Rotación de cada modelo (alta, media, baja o sin ventas), stock y mínimo sugerido. Ventana: 30, 60, 90 o 180 días. */
+    /**
+     * Rotación de cada modelo (alta, media, baja o sin ventas), stock y mínimo sugerido. Ventana: 30, 60, 90 o 180 días.
+     * Sin {@code tiendaId} es de toda la empresa y avisa en qué tiendas falta cada modelo de alta rotación.
+     */
     @GetMapping("/rotacion")
-    public RotacionService.ReporteRotacion rotacion(@RequestParam(required = false) Integer dias) {
-        return rotacion.reporte(RotacionService.ventana(dias));
+    public RotacionService.ReporteRotacion rotacion(@RequestParam(required = false) Integer dias,
+                                                    @RequestParam(required = false) Long tiendaId) {
+        return rotacion.reporte(RotacionService.ventana(dias), tiendaId);
     }
 
     /** Ventas del periodo (SEMANA, MES o ANIO) y stock actual por modelo. */

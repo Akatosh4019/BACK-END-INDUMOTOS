@@ -23,7 +23,8 @@ class RotacionServiceTest {
     }
 
     private static Fila fila(String modelo, long vendidas, long enTienda, long total) {
-        return new Fila("Ronco", modelo, vendidas, total - enTienda, enTienda, 0, total);
+        return new Fila("Ronco", modelo, vendidas, total - enTienda, enTienda, 0, total,
+            enTienda == 0 ? List.of("Tienda Puruchuco") : List.of());
     }
 
     @Test
@@ -85,6 +86,20 @@ class RotacionServiceTest {
         assertFalse(r.get("B").sinStockEnTienda());
         assertFalse(r.get("C").sinStockEnTienda(), "solo se avisa para alta rotación");
         assertEquals(1, RotacionService.resumir(List.copyOf(r.values())).alertasTienda());
+    }
+
+    @Test
+    void indicaEnQueTiendasFaltaUnModeloDeAltaRotacion() {
+        var lista = RotacionService.clasificar(List.of(
+            new Fila("Honda", "CB 190R", 9, 1, 2, 0, 3, List.of("Tienda norte")),
+            new Fila("Bajaj", "Pulsar", 1, 2, 0, 0, 2, List.of("Tienda norte", "Tienda Puruchuco"))), 90);
+        var alta = lista.get(0);
+        assertEquals(Rotacion.ALTA, alta.rotacion());
+        assertTrue(alta.sinStockEnTienda(), "hay stock en una tienda, pero falta en otra");
+        assertEquals(List.of("Tienda norte"), alta.tiendasSinStock());
+        var baja = lista.get(1);
+        assertFalse(baja.sinStockEnTienda());
+        assertTrue(baja.tiendasSinStock().isEmpty(), "solo se listan tiendas para alta rotación");
     }
 
     @Test

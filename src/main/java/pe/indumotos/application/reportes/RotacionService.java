@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,12 +17,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Rotación de modelos y stock mínimo sugerido (solo lectura).
+ * Rotación de modelos y stock mínimo sugerido (solo lectura), de toda la empresa o de una tienda.
  *
  * <p>En las entrevistas, el área comercial decide los pedidos según la rotación de cada modelo
  * (alta, mediana o baja), su stock y la venta esperada, y los modelos de alta rotación deben estar
- * en tienda. El umbral exacto de cada nivel no se definió con la empresa: por ahora se usan tercios
- * entre los modelos que vendieron en la ventana elegida.</p>
+ * en tienda "sí o sí". El umbral exacto de cada nivel no se definió con la empresa: por ahora se usan
+ * tercios entre los modelos que vendieron en la ventana elegida.</p>
  */
 @Service
 public class RotacionService {
@@ -35,17 +36,24 @@ public class RotacionService {
 
     public enum Rotacion { ALTA, MEDIA, BAJA, SIN_VENTAS }
 
-    /** Datos de un modelo antes de clasificarlo. */
-    public record Fila(String marca, String modelo, long vendidas, long enAlmacen, long enTienda, long enCamino, long total) {}
+    /**
+     * Datos de un modelo antes de clasificarlo. {@code tiendasSinStock}: tiendas donde no hay ninguna
+     * unidad ni una en camino; solo se avisa si el modelo resulta de alta rotación.
+     */
+    public record Fila(String marca, String modelo, long vendidas, long enAlmacen, long enTienda, long enCamino, long total,
+        List<String> tiendasSinStock) {}
 
     public record ModeloRotacion(String marca, String modelo, Rotacion rotacion, long vendidas, BigDecimal ventaMensual,
         long enAlmacen, long enTienda, long enCamino, long stock, long minimoSugerido, long faltante,
-        boolean sinStockEnTienda) {}
+        boolean sinStockEnTienda, List<String> tiendasSinStock) {}
 
     public record Resumen(long alta, long media, long baja, long sinVentas, long alertasTienda, long conFaltante) {}
 
-    public record ReporteRotacion(int dias, LocalDate desde, LocalDate hasta, String criterio, Resumen resumen,
-        List<ModeloRotacion> modelos) {}
+    public record Tienda(long id, String nombre) {}
+
+    /** {@code tienda} es null cuando el reporte es de toda la empresa. */
+    public record ReporteRotacion(int dias, LocalDate desde, LocalDate hasta, Tienda tienda, List<Tienda> tiendas,
+        String criterio, Resumen resumen, List<ModeloRotacion> modelos) {}
 
     private final JdbcTemplate jdbc;
 
@@ -58,46 +66,83 @@ public class RotacionService {
         return valor;
     }
 
-    public ReporteRotacion reporte(int dias) {
+    /** Acumula los números de un modelo: en total y por tienda. */
+    private static final class Datos {
+        final String marca, modelo;
+        long vendidas, enAlmacen, enTienda, enCamino, total;
+        final Map<Long, Long> ventasTienda = new HashMap<>(), stockTienda = new HashMap<>(), caminoTienda = new HashMap<>();
+        Datos(String marca, String modelo) { this.marca = marca; this.modelo = modelo; }
+    }
+
+    public ReporteRotacion reporte(int dias) { return reporte(dias, null); }
+
+    public ReporteRotacion reporte(int dias, Long tiendaId) {
+        List<Tienda> tiendas = jdbc.query("SELECT id_ubicacion,nombre FROM ubicacion WHERE tipo='TIENDA' AND activo ORDER BY nombre",
+            (rs, n) -> new Tienda(rs.getLong(1), rs.getString(2)));
+        Tienda elegida = null;
+        if (tiendaId != null) {
+            elegida = tiendas.stream().filter(t -> t.id() == tiendaId).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elige una tienda activa"));
+        }
         LocalDate hasta = jdbc.queryForObject("SELECT CAST(CURRENT_TIMESTAMP AT TIME ZONE '" + ZONA + "' AS DATE)",
             LocalDate.class);
         LocalDate desde = hasta.minusDays(dias - 1L);
-        Map<String, long[]> datos = new LinkedHashMap<>();
-        Map<String, String[]> nombres = new LinkedHashMap<>();
+        Map<String, Datos> datos = new LinkedHashMap<>();
 
-        // Ventas desde el inicio del primer día de la ventana (hora de Lima).
-        jdbc.query("SELECT m.marca,m.modelo,count(*) FROM venta_motocicleta v JOIN motocicleta m ON m.id_motocicleta=v.id_motocicleta "
-            + "WHERE (v.vendida_en AT TIME ZONE '" + ZONA + "') >= CAST(? AS DATE) GROUP BY m.marca,m.modelo",
-            rs -> { fila(datos, nombres, rs.getString(1), rs.getString(2))[0] += rs.getLong(3); }, desde);
-        // Stock sin vender según ubicación confirmada; "en camino" = envío sin recepción.
-        jdbc.query("SELECT m.marca,m.modelo," +
-            "count(*) FILTER (WHERE u.tipo='ALMACEN' AND e.id_envio IS NULL)," +
-            "count(*) FILTER (WHERE u.tipo='TIENDA' AND e.id_envio IS NULL)," +
-            "count(e.id_envio),count(*) FROM motocicleta m " +
+        // Ventas desde el inicio del primer día de la ventana (hora de Lima), por tienda.
+        jdbc.query("SELECT m.marca,m.modelo,v.id_tienda,count(*) FROM venta_motocicleta v JOIN motocicleta m ON m.id_motocicleta=v.id_motocicleta "
+            + "WHERE (v.vendida_en AT TIME ZONE '" + ZONA + "') >= CAST(? AS DATE) GROUP BY m.marca,m.modelo,v.id_tienda",
+            rs -> {
+                Datos d = datos(datos, rs.getString(1), rs.getString(2));
+                d.vendidas += rs.getLong(4); d.ventasTienda.merge(rs.getLong(3), rs.getLong(4), Long::sum);
+            }, desde);
+        // Stock sin vender según la ubicación confirmada; "en camino" = envío sin recepción, hacia su destino.
+        jdbc.query("SELECT m.marca,m.modelo,u.tipo,a.id_ubicacion,e.id_destino,count(*) FROM motocicleta m " +
             "LEFT JOIN motocicleta_ubicacion_actual a ON a.id_motocicleta=m.id_motocicleta " +
             "LEFT JOIN ubicacion u ON u.id_ubicacion=a.id_ubicacion " +
             "LEFT JOIN envio_solicitud_motocicleta e ON e.id_motocicleta=m.id_motocicleta AND e.recibido_en IS NULL " +
             "WHERE NOT EXISTS(SELECT 1 FROM venta_motocicleta v WHERE v.id_motocicleta=m.id_motocicleta) " +
-            "GROUP BY m.marca,m.modelo",
+            "GROUP BY m.marca,m.modelo,u.tipo,a.id_ubicacion,e.id_destino",
             rs -> {
-                long[] f = fila(datos, nombres, rs.getString(1), rs.getString(2));
-                f[1] += rs.getLong(3); f[2] += rs.getLong(4); f[3] += rs.getLong(5); f[4] += rs.getLong(6);
+                Datos d = datos(datos, rs.getString(1), rs.getString(2));
+                long n = rs.getLong(6), destino = rs.getLong(5);
+                boolean enviada = !rs.wasNull();
+                d.total += n;
+                if (enviada) { d.enCamino += n; d.caminoTienda.merge(destino, n, Long::sum); }
+                else if ("ALMACEN".equals(rs.getString(3))) d.enAlmacen += n;
+                else if ("TIENDA".equals(rs.getString(3))) { d.enTienda += n; d.stockTienda.merge(rs.getLong(4), n, Long::sum); }
             });
         // Modelos activos del catálogo sin stock ni ventas también se muestran (sin ventas).
         jdbc.query("SELECT DISTINCT marca,modelo FROM catalogo_motocicleta WHERE activo",
-            rs -> { fila(datos, nombres, rs.getString(1), rs.getString(2)); });
+            rs -> { datos(datos, rs.getString(1), rs.getString(2)); });
 
         List<Fila> filas = new ArrayList<>();
-        datos.forEach((clave, f) -> filas.add(new Fila(nombres.get(clave)[0], nombres.get(clave)[1], f[0], f[1], f[2], f[3], f[4])));
+        for (Datos d : datos.values()) filas.add(elegida == null ? filaEmpresa(d, tiendas) : filaTienda(d, elegida));
         List<ModeloRotacion> modelos = clasificar(filas, dias);
-        return new ReporteRotacion(dias, desde, hasta, CRITERIO, resumir(modelos), modelos);
+        return new ReporteRotacion(dias, desde, hasta, elegida, tiendas, CRITERIO, resumir(modelos), modelos);
     }
 
-    private static long[] fila(Map<String, long[]> datos, Map<String, String[]> nombres, String marca, String modelo) {
+    /** Toda la empresa: avisa en qué tiendas falta el modelo (sin unidades ni envíos en camino). */
+    private static Fila filaEmpresa(Datos d, List<Tienda> tiendas) {
+        List<String> sinStock = tiendas.stream()
+            .filter(t -> d.stockTienda.getOrDefault(t.id(), 0L) == 0 && d.caminoTienda.getOrDefault(t.id(), 0L) == 0)
+            .map(Tienda::nombre).toList();
+        return new Fila(d.marca, d.modelo, d.vendidas, d.enAlmacen, d.enTienda, d.enCamino, d.total, sinStock);
+    }
+
+    /**
+     * Una tienda: ventas y stock de esa tienda; "en camino" son los envíos hacia ella. El almacén se muestra
+     * como referencia para reponer, pero el faltante se calcula con lo que la tienda tiene o va a recibir.
+     */
+    private static Fila filaTienda(Datos d, Tienda t) {
+        long enTienda = d.stockTienda.getOrDefault(t.id(), 0L), enCamino = d.caminoTienda.getOrDefault(t.id(), 0L);
+        return new Fila(d.marca, d.modelo, d.ventasTienda.getOrDefault(t.id(), 0L), d.enAlmacen, enTienda, enCamino,
+            enTienda + enCamino, enTienda + enCamino == 0 ? List.of(t.nombre()) : List.of());
+    }
+
+    private static Datos datos(Map<String, Datos> datos, String marca, String modelo) {
         String m = marca == null ? "" : marca.trim(), mo = modelo == null ? "" : modelo.trim();
-        String clave = m.toLowerCase(Locale.ROOT) + "|" + mo.toLowerCase(Locale.ROOT);
-        nombres.putIfAbsent(clave, new String[]{m, mo});
-        return datos.computeIfAbsent(clave, k -> new long[5]);
+        return datos.computeIfAbsent(m.toLowerCase(Locale.ROOT) + "|" + mo.toLowerCase(Locale.ROOT), k -> new Datos(m, mo));
     }
 
     /**
@@ -120,8 +165,9 @@ public class RotacionService {
                 .divide(BigDecimal.valueOf(dias), 1, RoundingMode.HALF_UP);
             long minimo = f.vendidas() <= 0 ? 0 : (f.vendidas() * DIAS_COBERTURA + dias - 1) / dias;
             long faltante = Math.max(0, minimo - f.total());
+            List<String> sinStock = r == Rotacion.ALTA && f.tiendasSinStock() != null ? f.tiendasSinStock() : List.of();
             salida.add(new ModeloRotacion(f.marca(), f.modelo(), r, f.vendidas(), mensual, f.enAlmacen(), f.enTienda(),
-                f.enCamino(), f.total(), minimo, faltante, r == Rotacion.ALTA && f.enTienda() == 0));
+                f.enCamino(), f.total(), minimo, faltante, !sinStock.isEmpty(), sinStock));
         }
         salida.sort(Comparator.comparing(ModeloRotacion::rotacion)
             .thenComparing(ModeloRotacion::vendidas, Comparator.reverseOrder())

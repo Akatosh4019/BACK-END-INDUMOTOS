@@ -18,12 +18,17 @@ public class ComercialController {
     public record Cambio(String accion,String motivo) {}
     public record Preparacion(String estado,String motivo) {}
     public record Venta(Long tiendaId,String referenciaPago,String comprobante,BigDecimal importe) {}
+    public record NuevoArmado(long motocicletaId,long mecanicoId,String observacion) {}
+    @GetMapping("/mecanicos") public List<ComercialService.Mecanico> mecanicos() {return servicio.mecanicos();}
+    @PostMapping("/armados") public ResponseEntity<ComercialService.PedidoArmado> armado(@RequestBody NuevoArmado d,Authentication a) {return ResponseEntity.status(201).body(servicio.pedirArmado(d.motocicletaId(),d.mecanicoId(),d.observacion(),a.getName()));}
     @GetMapping("/opciones") public List<ComercialService.Opcion> opciones() {return servicio.opciones();}
     @GetMapping("/motos") public ComercialService.Pagina<ComercialService.Moto> buscar(
         @RequestParam(defaultValue="") String marca,@RequestParam(defaultValue="") String modelo,
         @RequestParam(defaultValue="") String color,@RequestParam(defaultValue="") String chasis,@RequestParam(defaultValue="0") int pagina,Authentication a) {
         return servicio.buscar(marca,modelo,color,chasis,pagina,a.getName());
     }
+    @GetMapping("/motos/{id}") public ComercialService.Moto moto(@PathVariable long id,Authentication a) {return servicio.moto(id,a.getName());}
+    @PostMapping("/solicitudes/{id}/vista") public ComercialService.Solicitud vista(@PathVariable long id,Authentication a) {return servicio.marcarVista(id,a.getName());}
     @PostMapping("/solicitudes") public ResponseEntity<ComercialService.Solicitud> crear(@RequestBody Nueva datos,Authentication a) {
         return ResponseEntity.status(201).body(servicio.crear(datos.motocicletaId(),datos.requiereArmado(),datos.observacion(),a.getName()));
     }

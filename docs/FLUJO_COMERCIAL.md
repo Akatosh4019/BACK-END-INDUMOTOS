@@ -27,3 +27,13 @@ No se reserva una moto por enviar, atender o cancelar una solicitud. Solo los re
 ComercialPostgresTest crea un esquema temporal independiente, ejecuta todas las migraciones y comprueba filtros, duplicados, inventario sin alteraciones, privacidad, cancelaciones, preparación y venta. Las operaciones de cada caso se revierten y el esquema temporal se elimina al finalizar. Usa COMERCIAL_TEST_DB_URL, COMERCIAL_TEST_DB_USER y COMERCIAL_TEST_DB_PASSWORD de un PostgreSQL local de pruebas; no contiene credenciales.
 
 También se comprobó el recorrido HTTP con una unidad ficticia de la demo: envío y cancelación. No se registró una venta sobre datos reales durante esa comprobación.
+
+## Verificación desde una solicitud
+
+V47 conserva la primera lectura de Facturación (usuario y fecha). El navegador la registra con POST al abrir el detalle; los GET siguen siendo consultas. Si estaba pendiente pasa a EN_ATENCION con una explicación de lectura, sin reservar la unidad. Abrir no confirma que la venta o el armado hayan terminado.
+
+La solicitud se identifica como venta; la reposición se mantiene en Distribución con su destino y cantidades. Verificar esta moto abre el buscador con marca, modelo, color y chasis completo y ejecuta la consulta. En el detalle se copia cada valor por separado.
+
+Iniciar venta abre una pantalla de revisión de la unidad. Esta etapa no guarda datos del comprador, pagos ni nuevas ventas. La entrevista del 17 de septiembre enumera marca, modelo, color, chasis, motor, DUA e ítem para la documentación, pero no establece una lista completa de campos personales del comprador. Los campos personales y el cierre de venta quedan pendientes de definición.
+
+V48 permite preparar un pedido de armado para un mecánico activo de Ensamblaje y con permiso de preparación. Requiere unidad disponible, confirmada EN_CAJA y sin pedido activo; vuelve a validar todo al guardar. La fecha procede del servidor y los datos de identificación se toman del inventario. La asignación no modifica disponibilidad ni afirma que la moto esté armada. La bandeja individual del mecánico y el avance de este nuevo pedido quedan para la siguiente etapa; no se presentan como terminados en esta entrega.

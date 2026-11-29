@@ -97,4 +97,25 @@ class ComercialPostgresTest {
         assertThrows(ResponseStatusException.class,()->servicio.vender(s.id(),tienda,"PAGO-2","BOLETA-2",new BigDecimal("100.00"),"admin"));
         assertThrows(ResponseStatusException.class,()->servicio.cancelar(s.id(),"Error","sixto"));
     });}
+    @Test void lecturaEsAutomaticaIdempotenteYNoReserva(){caso(id->{
+        var s=servicio.crear(id,false,"","sixto");
+        assertNull(s.vistaEn());
+        assertThrows(ResponseStatusException.class,()->servicio.marcarVista(s.id(),"sixto"));
+        var vista=servicio.marcarVista(s.id(),"admin");
+        assertEquals("admin",vista.vistaPor());assertNotNull(vista.vistaEn());assertEquals("EN_ATENCION",vista.estado());
+        assertEquals(vista.vistaEn(),servicio.marcarVista(s.id(),"admin").vistaEn());
+        assertEquals(2,servicio.historial(s.id(),"sixto").size());assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+    });}
+    @Test void armadoExigeCajaMecanicoAutorizadoYNoDuplica(){caso(id->{
+        long mecanico=jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE nombre_usuario='moises'",Long.class);
+        assertThrows(ResponseStatusException.class,()->servicio.pedirArmado(id,mecanico,"","admin"));
+        long admin=jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE nombre_usuario='admin'",Long.class);
+        jdbc.update("INSERT INTO preparacion_motocicleta_evento(id_motocicleta,estado,motivo,id_actor) VALUES(?,'EN_CAJA','Verificada',?)",id,admin);
+        assertThrows(ResponseStatusException.class,()->servicio.pedirArmado(id,mecanico,"","sixto"));
+        assertThrows(ResponseStatusException.class,()->servicio.pedirArmado(id,admin,"","admin"));
+        var p=servicio.pedirArmado(id,mecanico,"Para cliente","admin");assertEquals("PENDIENTE",p.estado());assertNotNull(p.fecha());
+        assertThrows(ResponseStatusException.class,()->servicio.pedirArmado(id,mecanico,"","admin"));
+        assertTrue(disponibilidad.consultar(id).puedeOfrecerse());assertEquals("EN_CAJA",servicio.moto(id,"admin").preparacion());
+    });}
+
 }

@@ -18,9 +18,9 @@ public class ComercialService {
     public record Opcion(String marca,String modelo,String color) {}
     public record Moto(long id,String marca,String modelo,String color,String chasis,String numeroMotor,
         String dua,String itemDua,String ubicacion,String preparacion,String disponibilidad,
-        String motivo,boolean puedeSolicitar,boolean solicitudPropiaActiva,OffsetDateTime actualizadoEn) {}
+        String motivo,boolean puedeSolicitar,boolean solicitudPropiaActiva,boolean armadoPendiente,OffsetDateTime actualizadoEn) {}
     public record Solicitud(long id,long motocicletaId,String solicitante,String responsable,String estado,
-        boolean requiereArmado,String observacion,OffsetDateTime creadaEn,OffsetDateTime actualizadaEn,Moto moto) {}
+        boolean requiereArmado,String observacion,OffsetDateTime creadaEn,OffsetDateTime actualizadaEn,String vistaPor,OffsetDateTime vistaEn,Moto moto) {}
     public record Evento(String estado,String motivo,String actor,OffsetDateTime fecha) {}
     private record Cuenta(long id,String usuario) {}
     private record Cabecera(long id,long motoId,long solicitanteId,String estado) {}
@@ -30,6 +30,21 @@ public class ComercialService {
     private final VentasService ventas;
     public ComercialService(JdbcTemplate jdbc,DisponibilidadService disponibilidad,PermisoService permisos,VentasService ventas) {
         this.jdbc=jdbc;this.disponibilidad=disponibilidad;this.permisos=permisos;this.ventas=ventas;
+    }
+    public record Mecanico(long id,String nombre) {}
+    public record PedidoArmado(long id,long motocicletaId,String mecanico,String estado,OffsetDateTime fecha) {}
+    public List<Mecanico> mecanicos() {
+        return jdbc.query("SELECT u.id_usuario,u.nombre_completo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol WHERE u.estado='ACTIVO' AND r.estado='ACTIVO' AND r.codigo='ENSAMBLAJE' ORDER BY u.nombre_completo",(rs,n)->new Mecanico(rs.getLong(1),rs.getString(2)));
+    }
+    @Transactional
+    public PedidoArmado pedirArmado(long motoId,long mecanicoId,String observacion,String actor) {
+        if(!permisos.permitido(actor,"VENTA_ATENDER"))throw error(HttpStatus.FORBIDDEN,"No puedes solicitar armado.");
+        bloquearMoto(motoId);var m=moto(motoId,actor);
+        if(!m.puedeSolicitar() || !m.preparacion().equals("EN_CAJA"))throw error(HttpStatus.CONFLICT,"La moto debe estar disponible y confirmada en caja. Actualiza su situación.");
+        var mecanico=mecanicos().stream().filter(x->x.id()==mecanicoId).findFirst().orElseThrow(()->error(HttpStatus.BAD_REQUEST,"Selecciona un mecánico activo de Ensamblaje."));
+        if(!permisos.permitido(jdbc.queryForObject("SELECT nombre_usuario FROM usuario WHERE id_usuario=?",String.class,mecanicoId),"PREPARACION_ACTUALIZAR"))throw error(HttpStatus.BAD_REQUEST,"El mecánico no tiene permiso de preparación.");
+        if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pedido_armado WHERE id_motocicleta=? AND estado IN ('PENDIENTE','EN_ESPERA','EN_PROCESO'))",Boolean.class,motoId)))throw error(HttpStatus.CONFLICT,"Esta moto ya tiene un pedido de armado activo.");
+        return jdbc.queryForObject("INSERT INTO pedido_armado(id_motocicleta,id_solicitante,id_mecanico,observacion) VALUES(?,?,?,?) RETURNING id_pedido,creada_en",(rs,n)->new PedidoArmado(rs.getLong(1),motoId,mecanico.nombre(),"PENDIENTE",rs.getObject(2,OffsetDateTime.class)),motoId,cuenta(actor).id(),mecanicoId,texto(observacion,false));
     }
     public List<Opcion> opciones() {
         return jdbc.query("SELECT DISTINCT marca,modelo,color FROM motocicleta ORDER BY marca,modelo,color",
@@ -58,7 +73,7 @@ public class ComercialService {
         String prep=jdbc.query("SELECT estado FROM preparacion_motocicleta_evento WHERE id_motocicleta=? ORDER BY id_evento DESC LIMIT 1",
             (rs,n)->rs.getString(1),id).stream().findFirst().orElse("SIN_CONFIRMAR");
         return new Moto(id,d.marca(),d.modelo(),d.color(),d.chasis(),datos[0],datos[1],datos[2],
-            d.ubicacion(),prep,d.estado(),d.motivo(),d.puedeOfrecerse(),tieneSolicitudActiva(id,cuenta(actor).id()),d.actualizadoEn());
+            d.ubicacion(),prep,d.estado(),d.motivo(),d.puedeOfrecerse(),tieneSolicitudActiva(id,cuenta(actor).id()),Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pedido_armado WHERE id_motocicleta=? AND estado IN ('PENDIENTE','EN_ESPERA','EN_PROCESO'))",Boolean.class,id)),d.actualizadoEn());
     }
     @Transactional
     public Solicitud crear(long motoId,boolean requiereArmado,String observacion,String actor) {
@@ -85,10 +100,23 @@ public class ComercialService {
     }
     public Solicitud detalle(long id,String actor) {
         verificarAcceso(id,actor);
-        return jdbc.queryForObject("SELECT s.id_solicitud,s.id_motocicleta,u.nombre_usuario,r.nombre_usuario,s.estado,s.requiere_armado,s.observacion,s.creada_en,s.actualizada_en " +
-            "FROM solicitud_venta s JOIN usuario u ON u.id_usuario=s.id_solicitante LEFT JOIN usuario r ON r.id_usuario=s.id_responsable WHERE s.id_solicitud=?",
+        return jdbc.queryForObject("SELECT s.id_solicitud,s.id_motocicleta,u.nombre_usuario,r.nombre_usuario,s.estado,s.requiere_armado,s.observacion,s.creada_en,s.actualizada_en,lector.nombre_usuario,s.vista_en " +
+            "FROM solicitud_venta s JOIN usuario u ON u.id_usuario=s.id_solicitante LEFT JOIN usuario r ON r.id_usuario=s.id_responsable LEFT JOIN usuario lector ON lector.id_usuario=s.vista_por WHERE s.id_solicitud=?",
             (rs,n)->new Solicitud(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getBoolean(6),rs.getString(7),
-                rs.getObject(8,OffsetDateTime.class),rs.getObject(9,OffsetDateTime.class),moto(rs.getLong(2),actor)),id);
+                rs.getObject(8,OffsetDateTime.class),rs.getObject(9,OffsetDateTime.class),rs.getString(10),rs.getObject(11,OffsetDateTime.class),moto(rs.getLong(2),actor)),id);
+    }
+    @Transactional
+    public Solicitud marcarVista(long id,String actor) {
+        if(!permisos.permitido(actor,"VENTA_ATENDER")) throw error(HttpStatus.FORBIDDEN,"Solo el equipo de Facturación puede registrar la lectura.");
+        var s=bloquear(id);var c=cuenta(actor);
+        int n=jdbc.update("UPDATE solicitud_venta SET vista_por=?,vista_en=CURRENT_TIMESTAMP WHERE id_solicitud=? AND vista_en IS NULL",c.id(),id);
+        if(n>0) {
+            if(s.estado().equals("PENDIENTE")) {
+                jdbc.update("UPDATE solicitud_venta SET id_responsable=coalesce(id_responsable,?) WHERE id_solicitud=?",c.id(),id);
+                cambiar(s,"EN_ATENCION","Solicitud abierta por Facturación; la lectura no confirma venta ni armado.",c.id());
+            } else evento(id,"VISTA","Solicitud abierta por Facturación.",c.id());
+        }
+        return detalle(id,actor);
     }
     public List<Evento> historial(long id,String actor) {
         verificarAcceso(id,actor);

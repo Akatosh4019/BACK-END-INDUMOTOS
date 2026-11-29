@@ -17,11 +17,11 @@ public class CatalogoMotocicletas {
     public record Opcion(long id, String marca, String modelo, String color, boolean activo) {}
 
     public List<Opcion> listar() {
-        // Activo solo si la combinación y su modelo están activos (Roberto desactiva por modelo).
-        return jdbc.query("SELECT c.id_catalogo,c.marca,c.modelo,c.color,c.activo AND COALESCE(m.activo,true) " +
+        // Solo modelos activos (Roberto desactiva por modelo); "activo" es el estado propio de cada color.
+        return jdbc.query("SELECT c.id_catalogo,c.marca,c.modelo,c.color,c.activo " +
             "FROM catalogo_motocicleta c LEFT JOIN catalogo_modelo m " +
             "ON lower(btrim(m.marca))=lower(btrim(c.marca)) AND lower(btrim(m.modelo))=lower(btrim(c.modelo)) " +
-            "ORDER BY c.marca,c.modelo,c.color",
+            "WHERE COALESCE(m.activo,true) ORDER BY c.marca,c.modelo,c.color",
             (rs,n) -> new Opcion(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getBoolean(5)));
     }
 

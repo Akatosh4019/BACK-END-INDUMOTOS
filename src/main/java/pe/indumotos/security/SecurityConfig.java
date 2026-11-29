@@ -143,6 +143,8 @@ public class SecurityConfig {
                     .access(exigeTodos("FICHAS_REGISTRAR", "INVENTARIO_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/llegadas/**").access(exige("INVENTARIO_CONSULTAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/motocicletas").access(exige("FICHAS_REGISTRAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/referencias-motocicletas")
+                    .access(exigeAlguno("CATALOGO_GESTIONAR", "FICHAS_REGISTRAR", "FICHAS_EDITAR", "INVENTARIO_CONSULTAR", "COMERCIAL_BUSCAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/catalogo-motocicletas")
                     .access(exigeAlguno("CATALOGO_GESTIONAR", "FICHAS_REGISTRAR", "FICHAS_EDITAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/catalogo-motocicletas")

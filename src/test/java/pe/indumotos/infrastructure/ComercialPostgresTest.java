@@ -44,6 +44,35 @@ class ComercialPostgresTest {
             try{prueba.accept(moto);}finally{status.setRollbackOnly();}
         });
     }
+    @Test void referenciasNoInventanRelacionesNiStock(){caso(id->{
+        var ref=new pe.indumotos.application.catalogo.ReferenciasMotocicletas(jdbc).listar();
+        assertTrue(ref.marcas().contains("WANXIN"));assertTrue(ref.modelos().contains("PARKOUR 200"));
+        assertTrue(ref.colores().contains("NEGRO AMARILLO"));
+        assertEquals(0,servicio.buscar("RONCO","PARKOUR 200","", "",0,"sixto").totalElementos());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM catalogo_modelo WHERE marca='RONCO' AND modelo='PARKOUR 200'",Integer.class));
+        assertEquals(24,jdbc.queryForObject("SELECT count(*) FROM catalogo_motocicleta",Integer.class));
+    });}
+    @Test void borradorConfirmaCombinacionDeGuiaSinCrearExistencias(){caso(id->{
+        long llegada=jdbc.queryForObject("SELECT id_llegada FROM motocicleta WHERE id_motocicleta=?",Long.class,id);
+        jdbc.update("UPDATE llegada SET cantidad_recibida=2,cantidad_declarada=2 WHERE id_llegada=?",llegada);
+        var registro=new pe.indumotos.application.inventario.RegistroGuia(jdbc,null,null);
+        var b=new pe.indumotos.application.inventario.RegistroGuia.Borrador(1,"WANXIN","PARKOUR 200","NEGRO ROJO","CHASISREAL12345","MOTORREAL","DUA","3");
+        registro.guardar(llegada,1,b,"admin");
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM motocicleta",Integer.class));
+        assertEquals(1,registro.consultar(llegada).borradores().size());
+        assertTrue(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalogo_motocicleta WHERE marca='WANXIN' AND modelo='PARKOUR 200' AND color='NEGRO ROJO')",Boolean.class));
+        registro.guardar(llegada,1,b,"admin");
+        assertEquals(1,registro.consultar(llegada).borradores().size());
+    });}
+    @Test void borradorNoReactivaModelosDeshabilitados(){caso(id->{
+        long llegada=jdbc.queryForObject("SELECT id_llegada FROM motocicleta WHERE id_motocicleta=?",Long.class,id);
+        jdbc.update("UPDATE llegada SET cantidad_recibida=2,cantidad_declarada=2 WHERE id_llegada=?",llegada);
+        jdbc.update("UPDATE catalogo_modelo SET activo=false WHERE marca='RONCO' AND modelo='PANTERA 200S'");
+        var registro=new pe.indumotos.application.inventario.RegistroGuia(jdbc,null,null);
+        var b=new pe.indumotos.application.inventario.RegistroGuia.Borrador(1,"RONCO","PANTERA 200S","NEGRO AMARILLO","CHASISREAL12345","MOTORREAL","DUA","3");
+        assertThrows(ResponseStatusException.class,()->registro.guardar(llegada,1,b,"admin"));
+        assertTrue(registro.consultar(llegada).borradores().isEmpty());
+    });}
     @Test void filtrosYPreparacionNoInventada(){caso(id->{
         var r=servicio.buscar("RONCO","CITY","GRIS","",0,"sixto");assertEquals(1,r.totalElementos());
         assertEquals(id,r.items().getFirst().id());assertEquals("SIN_CONFIRMAR",r.items().getFirst().preparacion());

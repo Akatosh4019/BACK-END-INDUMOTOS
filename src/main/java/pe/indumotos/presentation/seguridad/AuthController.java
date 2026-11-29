@@ -59,17 +59,10 @@ public class AuthController {
     public record LoginRequest(@NotBlank String nombreUsuario, @NotBlank String clave) {}
     public record LoginResponse(String accessToken, String tokenType, long expiresIn) {}
 
-    /** Accesos de la sesión e indicador de contraseña temporal pendiente de reemplazo. */
-    public record Sesion(long usuarioId, String nombreUsuario, String rolCodigo,
-        java.util.List<pe.indumotos.application.seguridad.PermisoService.PermisoEfectivo> permisos, String modo, boolean debeCambiarClave) {}
-
     @GetMapping("/me")
-    public Sesion me(org.springframework.security.core.Authentication authentication) {
-        var accesos = permisos.consultarPropios(authentication.getName());
-        Boolean pendiente = jdbc.queryForObject("SELECT debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
-            Boolean.class, authentication.getName());
-        return new Sesion(accesos.usuarioId(), accesos.nombreUsuario(), accesos.rolCodigo(), accesos.permisos(),
-            accesos.modo(), Boolean.TRUE.equals(pendiente));
+    public pe.indumotos.application.seguridad.PermisoService.Accesos me(
+        org.springframework.security.core.Authentication authentication) {
+        return permisos.consultarPropios(authentication.getName());
     }
 
     @PostMapping("/logout")
@@ -106,6 +99,13 @@ public class AuthController {
             throw e;
         }
         intentos.registrarExito(usuario);
+        // La contraseña inicial o temporal que entregó Administración deja de servir si venció sin reemplazarse.
+        var temporal = jdbc.query("SELECT debe_cambiar_clave, clave_temporal_vence FROM usuario WHERE nombre_usuario=?",
+            rs -> rs.next() ? new Object[] {rs.getBoolean(1), rs.getObject(2, java.time.OffsetDateTime.class)} : null, result.getName());
+        if (temporal != null && Boolean.TRUE.equals(temporal[0])
+            && pe.indumotos.application.seguridad.PoliticaClave.vencida((java.time.OffsetDateTime) temporal[1]))
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN,
+                pe.indumotos.application.seguridad.PoliticaClave.MENSAJE_VENCIDA);
         Instant now = Instant.now();
         long seconds = 900;
         Long version = jdbc.queryForObject("SELECT sesion_version FROM usuario WHERE nombre_usuario=?",
@@ -178,6 +178,13 @@ public class AuthController {
             .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.segundos()))
             .body(java.util.Map.of("error", "Demasiados intentos. Espera " + minutos + (minutos == 1 ? " minuto" : " minutos")
                 + " o pide ayuda a Administración.", "esperaSegundos", e.segundos()));
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public org.springframework.http.ResponseEntity<java.util.Map<String, String>> rechazado(
+        org.springframework.web.server.ResponseStatusException e) {
+        return org.springframework.http.ResponseEntity.status(e.getStatusCode())
+            .body(java.util.Map.of("error", e.getReason() == null ? "Solicitud inválida" : e.getReason()));
     }
 
     @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)

@@ -41,17 +41,6 @@ class PerfilServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void soloAdministracionCambiaSuNombreDeUsuario() {
-        when(jdbc.query(contains("r.codigo"), any(ResultSetExtractor.class), eq("mramos"))).thenReturn("COMERCIAL");
-        var error = assertThrows(ResponseStatusException.class,
-            () -> servicio.cambiarUsuario("mramos", "maria.ramos", "clave-correcta-123"));
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
-        verify(jdbc, never()).update(contains("UPDATE usuario"), any(Object[].class));
-        verifyNoInteractions(encoder);
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
     void laCuentaCompartidaDeVitrinaNoCambiaSuPropiaClave() {
         when(jdbc.query(contains("r.codigo"), any(ResultSetExtractor.class), eq("vitrina.puruchuco"))).thenReturn("VITRINA");
         var error = assertThrows(ResponseStatusException.class,

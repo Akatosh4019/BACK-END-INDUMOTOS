@@ -34,31 +34,14 @@ public class PerfilController {
         this.sesiones = sesiones;
     }
 
-    public record CambiarUsuario(@NotBlank @Size(min = 3, max = 80)
-        @Pattern(regexp = "[A-Za-z0-9._-]+") String nombreUsuario,
-        @NotBlank String claveActual) {}
     /** El largo y la composición los valida PoliticaClave, con un mensaje claro. */
     public record CambiarClave(@NotBlank String claveActual, @NotBlank String claveNueva) {}
     /** Ya no exige la contraseña; si un cliente anterior la envía, se ignora. */
     public record CambiarTelefono(@Size(max = 30) String telefono) {}
-    public record ConfirmarClave(@NotBlank String claveActual) {}
 
     @GetMapping
     public PerfilService.Perfil consultar(Authentication actor) {
         return perfiles.consultar(actor.getName());
-    }
-
-    @PutMapping("/usuario")
-    public PerfilService.Perfil cambiarUsuario(@Valid @RequestBody CambiarUsuario cambio,
-        Authentication actor) {
-        return perfiles.cambiarUsuario(actor.getName(), cambio.nombreUsuario(), cambio.claveActual());
-    }
-
-    @PostMapping("/confirmar-clave")
-    public ResponseEntity<Void> confirmarClave(@Valid @RequestBody ConfirmarClave confirmacion,
-        Authentication actor) {
-        perfiles.confirmarClaveActual(actor.getName(), confirmacion.claveActual());
-        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/clave")
@@ -89,6 +72,14 @@ public class PerfilController {
     public ResponseEntity<Map<String, String>> error(ResponseStatusException ex) {
         return ResponseEntity.status(ex.getStatusCode())
             .body(Map.of("error", ex.getReason() == null ? "Solicitud inválida" : ex.getReason()));
+    }
+
+    /** Demasiados intentos con la contraseña actual: mismo bloqueo temporal que el inicio de sesión. */
+    @ExceptionHandler(pe.indumotos.security.IntentosLogin.Bloqueado.class)
+    public ResponseEntity<Map<String, String>> demasiadosIntentos(pe.indumotos.security.IntentosLogin.Bloqueado e) {
+        long minutos = Math.max(1, (e.segundos() + 59) / 60);
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("error",
+            "Demasiados intentos con tu contraseña actual. Espera " + minutos + (minutos == 1 ? " minuto." : " minutos.")));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

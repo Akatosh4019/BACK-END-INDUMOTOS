@@ -146,17 +146,18 @@ public class UsuarioController {
         String username = request.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         var documento = DatosTrabajador.documento(request.tipoDocumento(), request.documento());
         String correo = DatosTrabajador.correo(request.correo());
-        PoliticaClave.validar(request.clave());
+        PoliticaClave.validar(request.clave(), username, request.nombreCompleto());
+        boolean debeCambiar = !PoliticaClave.esCuentaCompartida(rol);
         jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor.getName());
         // La contraseña inicial la conoce Administración: el trabajador deberá cambiarla al ingresar
         // (salvo la cuenta compartida de Vitrina, cuya contraseña gestiona Administración).
         Long id = jdbc.queryForObject("INSERT INTO usuario (id_rol, nombre_completo, nombre_usuario, clave_hash, " +
-            "tipo_documento, documento, telefono, correo, id_creador, debe_cambiar_clave) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT id_usuario FROM usuario WHERE nombre_usuario=?), ?) " +
+            "tipo_documento, documento, telefono, correo, id_creador, debe_cambiar_clave, clave_temporal_vence) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT id_usuario FROM usuario WHERE nombre_usuario=?), ?, ?) " +
             "RETURNING id_usuario", Long.class, rolId,
             request.nombreCompleto().trim(), username, encoder.encode(request.clave()),
             documento.tipo(), documento.numero(), DatosTrabajador.telefono(request.telefono()), correo,
-            actor.getName(), !PoliticaClave.esCuentaCompartida(rol));
+            actor.getName(), debeCambiar, debeCambiar ? PoliticaClave.venceTemporal() : null);
         sedes.guardar(id, sedesElegidas, request.sedePrincipalId(), rol, actor.getName());
         return ResponseEntity.created(URI.create("/api/v1/usuarios/" + id))
             .body(new UsuarioCreado(id, request.nombreCompleto().trim(), username, rol));
@@ -170,19 +171,46 @@ public class UsuarioController {
     @Transactional
     public ResponseEntity<Void> restablecerClave(@org.springframework.web.bind.annotation.PathVariable long id,
         @Valid @RequestBody RestablecerClave request, org.springframework.security.core.Authentication actor) {
-        String[] cuenta = jdbc.query("SELECT u.nombre_usuario, r.codigo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol " +
-            "WHERE u.id_usuario=? FOR UPDATE OF u", rs -> rs.next() ? new String[] {rs.getString(1), rs.getString(2)} : null, id);
+        String[] cuenta = jdbc.query("SELECT u.nombre_usuario, r.codigo, u.nombre_completo FROM usuario u " +
+            "JOIN rol r ON r.id_rol=u.id_rol WHERE u.id_usuario=? FOR UPDATE OF u",
+            rs -> rs.next() ? new String[] {rs.getString(1), rs.getString(2), rs.getString(3)} : null, id);
         if (cuenta == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Trabajador no encontrado");
         if (cuenta[0].equals(actor.getName()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cambia tu propia contraseña desde Mi perfil");
-        PoliticaClave.validar(request.clave());
+        PoliticaClave.validar(request.clave(), cuenta[0], cuenta[2]);
         // Una cuenta compartida (Vitrina) no tiene dueño que pueda cambiarla: la contraseña asignada queda como definitiva.
-        jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=?, sesion_version=sesion_version+1, " +
-            "actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(request.clave()),
-            !PoliticaClave.esCuentaCompartida(cuenta[1]), id);
-        jdbc.update("INSERT INTO bitacora_cambio(entidad, entidad_id, accion, actor) VALUES ('usuario', ?, 'CLAVE', ?)",
-            id, actor.getName());
+        // Para los demás, la temporal vence a las PoliticaClave.HORAS_TEMPORAL horas si no la reemplazan.
+        boolean debeCambiar = !PoliticaClave.esCuentaCompartida(cuenta[1]);
+        jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=?, clave_temporal_vence=?, " +
+            "sesion_version=sesion_version+1, actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?",
+            encoder.encode(request.clave()), debeCambiar, debeCambiar ? PoliticaClave.venceTemporal() : null, id);
+        jdbc.update("INSERT INTO bitacora_cambio(entidad, entidad_id, accion, datos_despues, actor) " +
+            "VALUES ('usuario', ?, 'CLAVE', '{\"origen\": \"ADMINISTRACION\"}'::jsonb, ?)", id, actor.getName());
         return ResponseEntity.noContent().build();
+    }
+
+    /** Cambio de contraseña registrado en la bitácora: cuándo, quién lo hizo y cómo (nunca la contraseña). */
+    public record EventoClave(java.time.OffsetDateTime fecha, String actor, String origen) {}
+
+    /**
+     * Historial de cambios de contraseña de un trabajador (los 10 más recientes) para la ficha.
+     * Origen: ADMINISTRACION (restablecida), PERFIL (la cambió la persona) o RECUPERACION (código o solicitud).
+     */
+    @GetMapping("/{id}/clave/historial")
+    public List<EventoClave> historialClave(@org.springframework.web.bind.annotation.PathVariable long id) {
+        String usuario = jdbc.query("SELECT nombre_usuario FROM usuario WHERE id_usuario=?", rs -> rs.next() ? rs.getString(1) : null, id);
+        if (usuario == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Trabajador no encontrado");
+        return jdbc.query("SELECT registrado_en, actor, datos_despues->>'origen' FROM bitacora_cambio " +
+            "WHERE entidad='usuario' AND entidad_id=? AND accion='CLAVE' ORDER BY id_cambio DESC LIMIT 10",
+            (rs, n) -> new EventoClave(rs.getObject(1, java.time.OffsetDateTime.class), rs.getString(2),
+                origenClave(rs.getString(3), rs.getString(2), usuario)), id);
+    }
+
+    /** Los registros anteriores a este historial no guardan el origen: se deduce del autor. */
+    static String origenClave(String origen, String actor, String usuario) {
+        if (origen != null) return origen;
+        if (actor == null || actor.startsWith("recuperacion")) return "RECUPERACION";
+        return actor.equals(usuario) ? "PERFIL" : "ADMINISTRACION";
     }
 
     @ExceptionHandler(DuplicateKeyException.class)

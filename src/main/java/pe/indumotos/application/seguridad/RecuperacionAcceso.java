@@ -171,9 +171,10 @@ public class RecuperacionAcceso {
             // La cuenta compartida de Vitrina no tiene dueño que pueda reemplazarla: no se obliga a cambiarla.
             String rol = jdbc.query("SELECT r.codigo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol WHERE u.id_usuario=?",
                 rs -> rs.next() ? rs.getString(1) : null, idUsuario);
-            jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=?, sesion_version=sesion_version+1, " +
-                "actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(temporal),
-                !PoliticaClave.esCuentaCompartida(rol), idUsuario);
+            boolean debeCambiar = !PoliticaClave.esCuentaCompartida(rol);
+            jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=?, clave_temporal_vence=?, " +
+                "sesion_version=sesion_version+1, actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(temporal),
+                debeCambiar, debeCambiar ? PoliticaClave.venceTemporal() : null, idUsuario);
             bitacora(idUsuario, actor);
             resultado = new Aprobacion("TEMPORAL", null, temporal);
         }

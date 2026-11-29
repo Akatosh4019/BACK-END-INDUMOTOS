@@ -73,6 +73,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/perfil/confirmar-clave").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/auth/perfil/usuario", "/api/v1/auth/perfil/clave", "/api/v1/auth/perfil/telefono").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").access(exige("USUARIOS_CREAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/consulta-dni/*").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/tienda")
                     .access(exige("COMPANIA_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/modos/compania")

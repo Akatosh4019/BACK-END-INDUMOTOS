@@ -67,11 +67,11 @@ public class VentasService {
         int n=jdbc.update("INSERT INTO usuario_tienda(id_usuario,id_tienda,id_asignador) " +
             "SELECT u.id_usuario,?,a.id_usuario FROM usuario u JOIN rol r ON r.id_rol=u.id_rol " +
             "JOIN usuario a ON a.nombre_usuario=? AND a.estado='ACTIVO' " +
-            "WHERE u.id_usuario=? AND u.estado='ACTIVO' AND r.codigo IN ('COMERCIAL','FACTURACION') " +
+            "WHERE u.id_usuario=? AND u.estado='ACTIVO' AND r.codigo IN ('COMERCIAL','FACTURACION','VITRINA') " +
             "ON CONFLICT(id_usuario) DO UPDATE SET id_tienda=EXCLUDED.id_tienda," +
             "id_asignador=EXCLUDED.id_asignador,asignada_en=CURRENT_TIMESTAMP",
             tiendaId,actor,usuarioId);
-        if(n==0) throw error(HttpStatus.BAD_REQUEST,"Elige una cuenta activa de Comercial o Facturación");
+        if(n==0) throw error(HttpStatus.BAD_REQUEST,"Elige una cuenta activa de Comercial, Facturación o Vitrina");
         jdbc.update("UPDATE usuario_sede SET principal=false WHERE id_usuario=? AND id_ubicacion<>?",usuarioId,tiendaId);
         jdbc.update("INSERT INTO usuario_sede(id_usuario,id_ubicacion,principal,id_asignador) " +
             "SELECT ?,?,true,id_usuario FROM usuario WHERE nombre_usuario=? " +

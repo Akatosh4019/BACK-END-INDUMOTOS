@@ -11,24 +11,37 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import pe.indumotos.application.inventario.ConsultarMotocicletasFiltradas;
 import pe.indumotos.application.inventario.DisponibilidadService;
 import pe.indumotos.application.inventario.RecorridoMotocicleta;
-import pe.indumotos.application.ventas.ReportesService;
 
-/** Consultas de solo lectura: recorrido de una moto, estado de varias motos y reportes. */
+/** Consultas de solo lectura: recorrido de una moto y estado de varias motos. */
 @RestController
 @RequestMapping("/api/v1")
 public class SeguimientoMotoController {
     private final RecorridoMotocicleta recorrido;
     private final DisponibilidadService disponibilidad;
-    private final ReportesService reportes;
+
+    private final ConsultarMotocicletasFiltradas inventario;
 
     public SeguimientoMotoController(RecorridoMotocicleta recorrido, DisponibilidadService disponibilidad,
-        ReportesService reportes) {
-        this.recorrido = recorrido; this.disponibilidad = disponibilidad; this.reportes = reportes;
+        ConsultarMotocicletasFiltradas inventario) {
+        this.recorrido = recorrido; this.disponibilidad = disponibilidad;
+        this.inventario = inventario;
     }
 
     public record EstadoResumen(long id, String estado, boolean puedeOfrecerse) {}
+
+    public record Candidata(long id, String marca, String modelo, String color, String chasisVista) {}
+
+    @GetMapping("/motocicletas/recorridos")
+    public List<Candidata> buscar(@RequestParam String chasis) {
+        if (chasis.isBlank() || chasis.length() > 120)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica un chasis válido");
+        return inventario.consultar(null, null, null, chasis, null, null, 0, 10).items().stream()
+            .map(moto -> new Candidata(moto.id(), moto.marca(), moto.modelo(), moto.color(), moto.chasisVista()))
+            .toList();
+    }
 
     @GetMapping("/motocicletas/{id}/recorrido")
     public RecorridoMotocicleta.Recorrido recorrido(@PathVariable long id) { return recorrido.consultar(id); }
@@ -42,11 +55,6 @@ public class SeguimientoMotoController {
             var unidad = disponibilidad.consultar(id);
             return new EstadoResumen(unidad.id(), unidad.estado(), unidad.puedeOfrecerse());
         }).toList();
-    }
-
-    @GetMapping("/reportes/ventas")
-    public ReportesService.ReporteVentas ventas(@RequestParam(defaultValue = "MES") String periodo) {
-        return reportes.ventas(ReportesService.periodo(periodo));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

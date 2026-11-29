@@ -3,6 +3,7 @@ package pe.indumotos.presentation.trabajadores;
 import java.net.URI;
 import java.util.Locale;
 import java.util.List;
+import java.util.Set;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -62,6 +63,24 @@ public class UsuarioController {
         String rolCodigo, String estado, Long tiendaId, String tiendaNombre, String documento,
         String sedePrincipal, int sedes) {}
     public record PaginaUsuarios(List<UsuarioListado> items, int pagina, int tamano, long totalElementos) {}
+    /** Rol que se puede elegir al crear una cuenta (roles activos de Roles y permisos). */
+    public record RolAsignable(String codigo, String nombre, String descripcion, boolean requiereTienda) {}
+
+    /** Roles cuyas cuentas quedan vinculadas a una tienda. Fuente única para crear y listar. */
+    private static final Set<String> ROLES_CON_TIENDA = Set.of("COMERCIAL", "FACTURACION", "VITRINA");
+
+    static boolean requiereTienda(String rolCodigo) {
+        return rolCodigo != null && ROLES_CON_TIENDA.contains(rolCodigo);
+    }
+
+    /** Roles activos para el formulario de nuevo trabajador; Administración va al final. */
+    @GetMapping("/roles")
+    public List<RolAsignable> rolesAsignables() {
+        return jdbc.query("SELECT codigo, nombre, descripcion FROM rol WHERE estado = 'ACTIVO' " +
+            "ORDER BY (codigo = 'ADMIN'), id_rol",
+            (rs, n) -> new RolAsignable(rs.getString(1), rs.getString(2), rs.getString(3),
+                requiereTienda(rs.getString(1))));
+    }
 
     @GetMapping
     public PaginaUsuarios listar(@RequestParam(defaultValue = "") String buscar,

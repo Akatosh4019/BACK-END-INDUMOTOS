@@ -91,7 +91,7 @@ Estas historias no pertenecen al Sprint 3 oficial (HU-10 a HU-13); estaban en el
 
 #### Mejoras de la revisión del 23/11 (aporte de Luciana Gutiérrez)
 
-Atienden las observaciones de la revisión con el equipo. Flyway **V40** (antes V34, renumerada al integrar la rama de Roberto) agrega columnas y tablas nuevas sin borrar datos.
+Atienden las observaciones de la revisión con el equipo. Flyway **V41** (antes V34; es la misma migración que V41 en la rama de Roberto) agrega columnas y tablas nuevas sin borrar datos.
 
 - **Sesión.** Se descartó la sesión de una hora: se usa la renovación automática de Roberto (token de 15 minutos con cookie renovable).
 - **Catálogo activo/inactivo.** `catalogo_motocicleta.activo`; `PUT /api/v1/catalogo-motocicletas/{id}/estado` con `{activo}` (requiere `CATALOGO_GESTIONAR`). Una combinación inactiva deja de ofrecerse y de aceptarse en nuevas solicitudes; las motos ya registradas y el registro de guías no cambian.
@@ -108,3 +108,12 @@ Atienden las observaciones de la revisión con el equipo. Flyway **V40** (antes 
 - Medir OCR con varias guías reales: Tesseract puede confundir caracteres de chasis y DUA. Mantener confirmación humana.
 - Acordar con Product Owner el límite de anulación de HU-27 y cerrar tareas de modelado/documentación académica que correspondan.
 - Completar las historias fuera del alcance implementado; esta guía no declara finalizado el producto ni Android.
+
+#### Integración de Distribución y Reportes
+
+Flyway V41 agrega el estado de las combinaciones del catálogo, el historial de edición de solicitudes y el permiso de reportes. V40 corresponde al catálogo de Vitrina.
+
+- Ubicaciones permite editar sedes y cambiar su estado con el permiso `PERMISOS_ASIGNAR`.
+- Solicitudes permite buscar y editar pendientes autorizadas y conserva el historial de cambios.
+- El recorrido y la búsqueda específica por chasis requieren `UBICACIONES_CONSULTAR`. Reportes (`GET /api/v1/reportes/ventas?periodo=SEMANA|MES|ANIO`, en `ReporteController`) requiere `REPORTES_CONSULTAR`, reservado para Administración en `PoliticaPermisos`.
+- El perfil demo incluye ventas ficticias para visualizar los reportes.

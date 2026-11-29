@@ -49,6 +49,36 @@ Cualquier cuenta activa puede consultar GET /api/v1/auth/perfil con su token. PU
 
 Al crear una cuenta de Comercial o Facturación, Administración puede enviar tiendaId junto con los datos del usuario. La API valida que sea una tienda activa y guarda cuenta y asignación en una sola transacción. Las cuentas existentes mantienen su asignación; Administración también puede cambiarla con PUT /api/v1/usuarios/{id}/tienda. El panel Modo compañía se retiró de la web, pero las API y tablas previas permanecen para compatibilidad.
 
-## Mejoras de la revisión del 23/11
+## Catálogo: modelos, tipos y ficha técnica (V40)
 
-Flyway V34 agrega catálogo activo/inactivo, historial de ediciones de solicitudes y el permiso `REPORTES_CONSULTAR`. La sesión dura una hora. Hay nuevas rutas para editar y desactivar ubicaciones, editar solicitudes pendientes, ver el recorrido completo de una moto y consultar reportes de ventas y stock. El detalle está en [docs/SISTEMA_IMPLEMENTADO.md](docs/SISTEMA_IMPLEMENTADO.md).
+Base para la vitrina de tienda. Todo es aditivo: los modelos existentes conservan sus datos y los campos nuevos quedan vacíos hasta completarlos.
+
+- **Motorización y tipo.** Cada modelo puede ser `COMBUSTION` o `ELECTRICA` y pertenecer a un **tipo de moto**. Los tipos se administran en la tabla `catalogo_tipo`. La migración carga una lista sugerida: Lineal, Scooter, Todo terreno, Deportiva, Semiautomática y Trimoto.
+- **Ficha técnica.**
+  - Combustión: cilindrada (cc) y rendimiento (km/gal).
+  - Eléctrica: potencia (W), autonomía (km), batería y tiempo de carga (h).
+  - Ambas: potencia (HP), transmisión, frenos, garantía, destacado y orden.
+  - La base rechaza mezclar datos de una motorización con la otra, y cada cambio queda en `bitacora_cambio` (entidad `catalogo_ficha`).
+- **Colores y fotos.** Cada color del modelo puede tener una muestra `#RRGGBB`. La imagen existente del modelo sigue siendo la portada, y además hay una galería de hasta 6 fotos JPG o PNG (3 MB, entre 200 y 5000 px por lado), opcionalmente asociadas a un color.
+- **Permisos.** Se agregan el permiso de solo lectura `CATALOGO_VER` (Admin, Comercial, Vitrina) y el rol `VITRINA` para la pantalla de tienda. Una cuenta Vitrina puede tener una tienda asignada, igual que Comercial y Facturación.
+
+| Método y ruta | Permiso | Uso |
+|---|---|---|
+| `GET /api/v1/catalogo-tipos` | `CATALOGO_GESTIONAR` o `CATALOGO_VER` | Tipos activos; `?incluirInactivos=true` solo para la administración |
+| `POST /api/v1/catalogo-tipos` · `PUT /api/v1/catalogo-tipos/{id}` | `CATALOGO_GESTIONAR` | Crear o editar un tipo (`nombre`, `icono`, `orden`, `activo`) |
+| `GET /api/v1/catalogo-modelos/{id}` | `CATALOGO_GESTIONAR` | Detalle: ficha técnica, colores con muestra y fotos |
+| `PUT /api/v1/catalogo-modelos/{id}/ficha` | `CATALOGO_GESTIONAR` | Guardar la ficha técnica |
+| `PUT /api/v1/catalogo-modelos/{id}/colores` | `CATALOGO_GESTIONAR` | Guardar la muestra de un color (`color`, `colorHex`) |
+| `GET /api/v1/catalogo-modelos/{id}/fotos` · `GET …/fotos/{fotoId}` | `CATALOGO_GESTIONAR` | Lista de fotos y contenido de una foto |
+| `POST /api/v1/catalogo-modelos/{id}/fotos` (multipart `imagen`, `color` opcional) | `CATALOGO_GESTIONAR` | Subir una foto |
+| `PUT /api/v1/catalogo-modelos/{id}/fotos/orden` · `DELETE …/fotos/{fotoId}` | `CATALOGO_GESTIONAR` | Reordenar o eliminar fotos |
+
+La consulta pública de la vitrina (modelos activos y disponibilidad por tienda) llega en una fase posterior.
+
+## Trabajadores: datos completos, DNI y sedes (V42 y V43)
+
+- **Datos del trabajador (V42).** Tipo de documento (DNI, carné de extranjería, pasaporte u otro), correo, quién creó la cuenta y obligación de cambiar la contraseña inicial. El DNI se valida con 8 dígitos y el correo es único.
+- **Consulta de DNI.** `GET /api/v1/consulta-dni/{dni}` (permiso `USUARIOS_CREAR`) devuelve nombres y un usuario sugerido desde RENIEC mediante APIsPERU (`DNI_PROVEEDOR=apisperu`, por defecto) o JSON.pe (`DNI_PROVEEDOR=jsonpe`). El token va en `DNI_API_TOKEN` del `.env` y nunca llega al navegador. Sin token, el formulario se llena a mano.
+- **Contraseñas.** Administración asigna una contraseña temporal con `PUT /api/v1/usuarios/{id}/clave`; se cierran las sesiones de la cuenta y debe cambiarla al ingresar.
+- **Sedes (V43).** Un trabajador puede tener varias sedes (almacén, tienda o taller) y una principal: `GET/PUT /api/v1/usuarios/{id}/sedes`. Comercial, Facturación y Vitrina solo tienen tiendas; la principal se copia a `usuario_tienda` para los módulos por tienda. Administración no necesita sede.
+

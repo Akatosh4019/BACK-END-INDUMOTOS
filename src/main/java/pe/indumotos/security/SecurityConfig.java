@@ -20,16 +20,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
-import pe.indumotos.application.PermisoService;
+import pe.indumotos.application.seguridad.PermisoService;
+import pe.indumotos.infrastructure.seguridad.SesionRenovableRepository;
+import java.util.UUID;
 
 @Configuration
 public class SecurityConfig {
     private final JdbcTemplate jdbc;
     private final PermisoService permisos;
+    private final SesionRenovableRepository sesiones;
 
-    public SecurityConfig(JdbcTemplate jdbc, PermisoService permisos) {
+    public SecurityConfig(JdbcTemplate jdbc, PermisoService permisos, SesionRenovableRepository sesiones) {
         this.jdbc = jdbc;
         this.permisos = permisos;
+        this.sesiones = sesiones;
     }
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
@@ -62,10 +66,12 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/perfil").authenticated()
-                .requestMatchers(HttpMethod.PUT, "/api/v1/auth/perfil/usuario", "/api/v1/auth/perfil/clave").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/perfil/confirmar-clave").authenticated()
+                .requestMatchers(HttpMethod.PUT, "/api/v1/auth/perfil/usuario", "/api/v1/auth/perfil/clave", "/api/v1/auth/perfil/telefono").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/tienda")
                     .access(exige("COMPANIA_CONSULTAR"))
@@ -90,12 +96,20 @@ public class SecurityConfig {
                     .access(exigeAlguno("USUARIOS_CREAR", "PERMISOS_ASIGNAR", "USUARIOS_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*", "/api/v1/usuarios/*/estado/historial")
                     .access(exige("USUARIOS_CONSULTAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*/datos").access(exige("USUARIOS_CONSULTAR"))
+                .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/datos").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/estado").access(exige("USUARIOS_DESACTIVAR"))
                 .requestMatchers("/api/v1/usuarios/*/rol", "/api/v1/usuarios/*/permisos",
                     "/api/v1/usuarios/*/permisos/*")
                     .access(exige("PERMISOS_ASIGNAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/llegadas").access(exige("LLEGADAS_REGISTRAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/llegadas/con-guia").access(exige("LLEGADAS_REGISTRAR"))
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/llegadas/*").access(exige("LLEGADAS_REGISTRAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/llegadas/*/restaurar").access(exige("LLEGADAS_REGISTRAR"))
+                .requestMatchers(HttpMethod.PUT, "/api/v1/llegadas/*/guias").access(exige("LLEGADAS_REGISTRAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/llegadas/papelera").access(exige("LLEGADAS_REGISTRAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/llegadas/retiros").access(exige("LLEGADAS_REGISTRAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/llegadas/*/historial").access(exige("INVENTARIO_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/llegadas").access(exige("INVENTARIO_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/llegadas/*/sugerencias-ocr")
                     .access(exigeTodos("FICHAS_REGISTRAR", "INVENTARIO_CONSULTAR"))
@@ -113,10 +127,13 @@ public class SecurityConfig {
                     .access(exige("CATALOGO_GESTIONAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/catalogo-motocicletas")
                     .access(exige("CATALOGO_GESTIONAR"))
+                .requestMatchers("/api/v1/catalogo-modelos/**").access(exige("CATALOGO_GESTIONAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/motocicletas/*").access(exige("FICHAS_EDITAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/ubicaciones").access(exige("UBICACIONES_CONSULTAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/ubicaciones").access(exige("PERMISOS_ASIGNAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/solicitudes").access(exige("SOLICITUDES_CREAR"))
+                .requestMatchers("/api/v1/roles", "/api/v1/roles/**").access(exige("PERMISOS_ASIGNAR"))
+                .requestMatchers("/api/v1/solicitudes/borrador").access(exige("SOLICITUDES_CREAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/solicitudes/opciones-motocicleta")
                     .access(exige("SOLICITUDES_CREAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/solicitudes/*/anulacion")
@@ -191,6 +208,15 @@ public class SecurityConfig {
         if (!(versionToken instanceof Number numero) || versionActual == null
             || versionActual.longValue() != numero.longValue())
             throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Sesión cerrada por cambio de credenciales o estado");
+        var sid = jwt.getClaimAsString("sid");
+        if (sid != null) {
+            try {
+                if (!sesiones.activa(UUID.fromString(sid)))
+                    throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Sesión cerrada");
+            } catch (IllegalArgumentException ex) {
+                throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Sesión inválida");
+            }
+        }
         return new JwtAuthenticationToken(jwt, user.getAuthorities(), user.getUsername());
     }
 }

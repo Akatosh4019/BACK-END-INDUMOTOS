@@ -101,7 +101,7 @@ Atienden las observaciones de la revisión con el equipo. Flyway **V41** (antes 
 - **Estado en el inventario.** `GET /api/v1/disponibilidad/estados?ids=1,2` devuelve el estado de hasta 50 motos (requiere `DISPONIBILIDAD_CONSULTAR`).
 - **Reportes.** `GET /api/v1/reportes/ventas?periodo=SEMANA|MES|ANIO` con el permiso nuevo `REPORTES_CONSULTAR` (Administración): unidades e importe, modelos más y menos vendidos, ventas por tienda, serie por día o mes (hora de Lima) y stock por modelo (almacén, tienda, en camino).
 - **Mensajes de error.** Catálogo, ubicaciones y solicitudes devuelven `{"error": "motivo"}` en lugar de textos genéricos como "Conflict".
-- **Datos demo.** El perfil `demo` agrega ocho ventas ficticias (`GR-DEMO-VENTAS`, motos `IND-DEMO-V-*`) en la tienda de prueba para que Reportes muestre datos. No usan las 20 motos de prueba anteriores.
+- **Datos demo.** El perfil `demo` carga una simulación ficticia completa (sedes, trabajadores por rol, catálogo, guías, 48 motos, solicitudes y 16 ventas): ver `src/main/resources/db/demo/README.md`. Reemplaza a los datos anteriores (`GR-DEMO-VENTAS`, `IND-DEMO-*`).
 
 
 - Probar visualmente cada rol y guardar capturas reales en las carpetas de evidencia correspondientes.

@@ -94,6 +94,14 @@ SELECT v.marca,v.modelo,v.color,u.id_usuario FROM (VALUES
 WHERE u.nombre_usuario=current_setting('indumotos.demo_admin')
 ON CONFLICT DO NOTHING;
 
+-- V35 copia los modelos al migrar, antes de esta carga; sin su fila en catalogo_modelo
+-- las combinaciones demo no aparecen como opciones del catálogo.
+INSERT INTO catalogo_modelo(marca,modelo)
+SELECT DISTINCT ON (lower(btrim(marca)),lower(btrim(modelo))) marca,modelo
+FROM catalogo_motocicleta
+ORDER BY lower(btrim(marca)),lower(btrim(modelo)),id_catalogo
+ON CONFLICT DO NOTHING;
+
 COMMIT;
 
 SELECT count(*) AS motocicletas_demo FROM motocicleta WHERE chasis_completo LIKE 'IND-DEMO-S2-%';

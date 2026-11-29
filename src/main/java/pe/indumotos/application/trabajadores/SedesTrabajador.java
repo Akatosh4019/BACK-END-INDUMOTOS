@@ -10,10 +10,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Sedes donde trabaja cada trabajador (almacén, tienda o taller). Puede tener varias y una es la principal.
- * Reglas:
- * - Administración no necesita sede: consulta todas.
- * - Comercial, Facturación y Vitrina trabajan en tiendas: todas sus sedes deben ser tiendas.
- * - La tienda principal se copia a usuario_tienda para los módulos que trabajan por tienda.
+ * Las reglas por rol (cuántas sedes y de qué tipo) están en {@link PoliticaSedes}.
+ * La tienda principal se copia a usuario_tienda para los módulos que trabajan por tienda.
  */
 @Service
 public class SedesTrabajador {
@@ -39,24 +37,25 @@ public class SedesTrabajador {
     public List<Sede> guardar(long usuarioId, List<Long> sedes, Long principalId, String rol, String actor) {
         var ids = new LinkedHashSet<Long>(sedes == null ? List.of() : sedes);
         ids.remove(null);
-        if (ids.isEmpty()) {
-            if (!"ADMIN".equals(rol)) throw invalido("Elige al menos una sede donde trabaja");
-            jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=?", usuarioId);
-            jdbc.update("DELETE FROM usuario_tienda WHERE id_usuario=?", usuarioId);
-            return List.of();
-        }
-        if (ids.size() > 10) throw invalido("Un trabajador puede tener hasta 10 sedes");
-        long principal = principalId != null ? principalId : ids.iterator().next();
-        if (!ids.contains(principal)) throw invalido("La sede principal debe ser una de sus sedes");
-
-        boolean soloTiendas = DatosTrabajador.rolConTienda(rol);
+        if (ids.size() > PoliticaSedes.MAXIMO_SEDES) throw invalido("Un trabajador puede tener hasta "
+            + PoliticaSedes.MAXIMO_SEDES + " sedes");
+        var tipos = new java.util.ArrayList<String>();
         for (Long id : ids) {
             String tipo = jdbc.query("SELECT tipo FROM ubicacion WHERE id_ubicacion=? AND activo",
                 rs -> rs.next() ? rs.getString(1) : null, id);
             if (tipo == null) throw invalido("Una de las sedes elegidas no existe o está inactiva");
-            if (soloTiendas && !"TIENDA".equals(tipo))
-                throw invalido("Comercial y Facturación solo pueden tener tiendas como sede");
+            tipos.add(tipo);
         }
+        String error = PoliticaSedes.validar(rol, tipos);
+        if (error != null) throw invalido(error);
+        if (ids.isEmpty()) {
+            jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=?", usuarioId);
+            jdbc.update("DELETE FROM usuario_tienda WHERE id_usuario=?", usuarioId);
+            return List.of();
+        }
+        long principal = principalId != null ? principalId : ids.iterator().next();
+        if (!ids.contains(principal)) throw invalido("La sede principal debe ser una de sus sedes");
+        boolean soloTiendas = PoliticaSedes.requiereTienda(rol);
 
         jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=?", usuarioId);
         for (Long id : ids)

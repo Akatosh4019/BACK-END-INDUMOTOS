@@ -12,6 +12,8 @@ public interface PermisoRepository {
     boolean existePermiso(String codigo);
     List<Asignacion> asignaciones(long usuarioId);
     void cambiarRol(long usuarioId, String rolCodigo);
+    /** Tipos (ALMACEN, TIENDA…) de las sedes activas asignadas a la cuenta. */
+    List<String> tiposSede(long usuarioId);
     void guardarExcepcion(long usuarioId, String codigo, String decision);
     void retirarExcepcion(long usuarioId, String codigo);
 }

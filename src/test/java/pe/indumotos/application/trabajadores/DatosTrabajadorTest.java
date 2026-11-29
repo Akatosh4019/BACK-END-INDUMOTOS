@@ -57,11 +57,5 @@ class DatosTrabajadorTest {
         assertThrows(ResponseStatusException.class, () -> DatosTrabajador.telefono("abc"));
     }
 
-    @Test
-    void soloLosRolesDeTiendaNecesitanSede() {
-        assertTrue(DatosTrabajador.rolConTienda("COMERCIAL"));
-        assertTrue(DatosTrabajador.rolConTienda("FACTURACION"));
-        assertFalse(DatosTrabajador.rolConTienda("ALMACEN"));
-        assertFalse(DatosTrabajador.rolConTienda("ADMIN"));
-    }
+    // Qué roles trabajan por tienda se prueba en PoliticaSedesTest.
 }

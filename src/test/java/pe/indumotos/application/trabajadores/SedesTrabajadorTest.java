@@ -48,7 +48,7 @@ class SedesTrabajadorTest {
     void comercialSoloPuedeTenerTiendas() {
         tipos("TIENDA", "ALMACEN");
         var e = assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L, 2L), 1L, "COMERCIAL", "admin"));
-        assertTrue(e.getReason().contains("solo pueden tener tiendas"));
+        assertTrue(e.getReason().contains("solo puede trabajar en tiendas"));
     }
 
     @Test

@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.trabajadores.PoliticaSedes;
 
 @Service
 public class VentasService {
@@ -64,14 +65,20 @@ public class VentasService {
         if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM ubicacion " +
             "WHERE id_ubicacion=? AND tipo='TIENDA' AND activo)",Boolean.class,tiendaId)))
             throw error(HttpStatus.BAD_REQUEST,"Tienda no válida");
+        // Qué roles trabajan por tienda y cuántas pueden tener lo decide PoliticaSedes.
+        String rol=jdbc.query("SELECT r.codigo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol " +
+            "WHERE u.id_usuario=? AND u.estado='ACTIVO' FOR UPDATE OF u",rs->rs.next()?rs.getString(1):null,usuarioId);
+        if(rol==null || !PoliticaSedes.requiereTienda(rol))
+            throw error(HttpStatus.BAD_REQUEST,"Elige una cuenta activa de Comercial, Facturación o Vitrina");
         int n=jdbc.update("INSERT INTO usuario_tienda(id_usuario,id_tienda,id_asignador) " +
-            "SELECT u.id_usuario,?,a.id_usuario FROM usuario u JOIN rol r ON r.id_rol=u.id_rol " +
-            "JOIN usuario a ON a.nombre_usuario=? AND a.estado='ACTIVO' " +
-            "WHERE u.id_usuario=? AND u.estado='ACTIVO' AND r.codigo IN ('COMERCIAL','FACTURACION','VITRINA') " +
+            "SELECT ?,?,a.id_usuario FROM usuario a WHERE a.nombre_usuario=? AND a.estado='ACTIVO' " +
             "ON CONFLICT(id_usuario) DO UPDATE SET id_tienda=EXCLUDED.id_tienda," +
             "id_asignador=EXCLUDED.id_asignador,asignada_en=CURRENT_TIMESTAMP",
-            tiendaId,actor,usuarioId);
-        if(n==0) throw error(HttpStatus.BAD_REQUEST,"Elige una cuenta activa de Comercial, Facturación o Vitrina");
+            usuarioId,tiendaId,actor);
+        if(n==0) throw error(HttpStatus.BAD_REQUEST,"No se pudo asignar la tienda");
+        // Una cuenta de una sola tienda (Vitrina) cambia de tienda; las demás suman la nueva como principal.
+        if(PoliticaSedes.regla(rol).maximo()==1)
+            jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=? AND id_ubicacion<>?",usuarioId,tiendaId);
         jdbc.update("UPDATE usuario_sede SET principal=false WHERE id_usuario=? AND id_ubicacion<>?",usuarioId,tiendaId);
         jdbc.update("INSERT INTO usuario_sede(id_usuario,id_ubicacion,principal,id_asignador) " +
             "SELECT ?,?,true,id_usuario FROM usuario WHERE nombre_usuario=? " +
@@ -109,6 +116,15 @@ public class VentasService {
 
     @Transactional
     public void registrar(String usuario,Long elegida,long motoId,String referenciaPago,String referencia,BigDecimal importe) {
+        registrarInterno(usuario,elegida,motoId,referenciaPago,referencia,importe,null);
+    }
+
+    @Transactional
+    public void registrarDesdeSolicitud(String usuario,Long elegida,long motoId,String referenciaPago,String referencia,BigDecimal importe,long solicitudId) {
+        registrarInterno(usuario,elegida,motoId,referenciaPago,referencia,importe,solicitudId);
+    }
+
+    private void registrarInterno(String usuario,Long elegida,long motoId,String referenciaPago,String referencia,BigDecimal importe,Long solicitudId) {
         long id=tienda(usuario,elegida);
         if(motoId<=0 || referenciaPago==null || referenciaPago.isBlank() || referenciaPago.trim().length()>100 ||
             referencia==null || referencia.isBlank() || referencia.trim().length()>100 ||
@@ -133,6 +149,12 @@ public class VentasService {
             "SELECT ?,?,id_usuario,?,?,? FROM usuario WHERE nombre_usuario=? AND estado='ACTIVO'",
             motoId,id,referenciaPago.trim(),referencia.trim(),importe,usuario); }
         catch(DuplicateKeyException ex) { throw error(HttpStatus.CONFLICT,"Moto o comprobante ya registrado"); }
+        jdbc.update("INSERT INTO solicitud_venta_evento(id_solicitud,estado,motivo,id_actor) " +
+            "SELECT s.id_solicitud,CASE WHEN s.id_solicitud=? THEN 'VENDIDA' ELSE 'RECHAZADA' END," +
+            "CASE WHEN s.id_solicitud=? THEN 'Venta registrada con pago y comprobante externos' ELSE 'La unidad fue vendida; esta solicitud no se concretó' END,u.id_usuario FROM solicitud_venta s " +
+            "JOIN usuario u ON u.nombre_usuario=? WHERE s.id_motocicleta=? AND s.estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')",solicitudId,solicitudId,usuario,motoId);
+        jdbc.update("UPDATE solicitud_venta SET estado=CASE WHEN id_solicitud=? THEN 'VENDIDA' ELSE 'RECHAZADA' END,actualizada_en=CURRENT_TIMESTAMP WHERE id_motocicleta=? " +
+            "AND estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')",solicitudId,motoId);
     }
 
     private void validarPagina(int pagina) {

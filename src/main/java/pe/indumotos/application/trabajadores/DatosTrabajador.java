@@ -47,11 +47,6 @@ public final class DatosTrabajador {
         return telefono;
     }
 
-    /** Roles que trabajan en una tienda concreta y deben tener sede. */
-    public static boolean rolConTienda(String rol) {
-        return "COMERCIAL".equals(rol) || "FACTURACION".equals(rol) || "VITRINA".equals(rol);
-    }
-
     private static ResponseStatusException invalido(String mensaje) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
     }

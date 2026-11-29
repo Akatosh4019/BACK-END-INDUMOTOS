@@ -3,7 +3,6 @@ package pe.indumotos.presentation.trabajadores;
 import java.net.URI;
 import java.util.Locale;
 import java.util.List;
-import java.util.Set;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -24,6 +23,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import pe.indumotos.application.trabajadores.DatosTrabajador;
+import pe.indumotos.application.trabajadores.PoliticaSedes;
 import pe.indumotos.application.trabajadores.SedesTrabajador;
 
 @RestController
@@ -63,14 +63,15 @@ public class UsuarioController {
         String rolCodigo, String estado, Long tiendaId, String tiendaNombre, String documento,
         String sedePrincipal, int sedes) {}
     public record PaginaUsuarios(List<UsuarioListado> items, int pagina, int tamano, long totalElementos) {}
-    /** Rol que se puede elegir al crear una cuenta (roles activos de Roles y permisos). */
-    public record RolAsignable(String codigo, String nombre, String descripcion, boolean requiereTienda) {}
-
-    /** Roles cuyas cuentas quedan vinculadas a una tienda. Fuente única para crear y listar. */
-    private static final Set<String> ROLES_CON_TIENDA = Set.of("COMERCIAL", "FACTURACION", "VITRINA");
+    /**
+     * Rol que se puede elegir al crear una cuenta (roles activos de Roles y permisos), con sus reglas de sede
+     * tomadas de {@link PoliticaSedes}: si trabaja por tienda y cuántas sedes puede tener.
+     */
+    public record RolAsignable(String codigo, String nombre, String descripcion, boolean requiereTienda,
+        int minimoSedes, int maximoSedes) {}
 
     static boolean requiereTienda(String rolCodigo) {
-        return rolCodigo != null && ROLES_CON_TIENDA.contains(rolCodigo);
+        return rolCodigo != null && PoliticaSedes.requiereTienda(rolCodigo);
     }
 
     /** Roles activos para el formulario de nuevo trabajador; Administración va al final. */
@@ -78,8 +79,11 @@ public class UsuarioController {
     public List<RolAsignable> rolesAsignables() {
         return jdbc.query("SELECT codigo, nombre, descripcion FROM rol WHERE estado = 'ACTIVO' " +
             "ORDER BY (codigo = 'ADMIN'), id_rol",
-            (rs, n) -> new RolAsignable(rs.getString(1), rs.getString(2), rs.getString(3),
-                requiereTienda(rs.getString(1))));
+            (rs, n) -> {
+                var regla = PoliticaSedes.regla(rs.getString(1));
+                return new RolAsignable(rs.getString(1), rs.getString(2), rs.getString(3),
+                    requiereTienda(rs.getString(1)), regla.minimo(), regla.maximo());
+            });
     }
 
     @GetMapping
@@ -135,9 +139,9 @@ public class UsuarioController {
         // Sedes: lista nueva o, por compatibilidad, la tienda única de clientes anteriores.
         List<Long> sedesElegidas = request.sedes() != null && !request.sedes().isEmpty() ? request.sedes()
             : request.tiendaId() != null ? List.of(request.tiendaId()) : List.of();
-        if (sedesElegidas.isEmpty() && !"ADMIN".equals(rol))
+        if (sedesElegidas.isEmpty() && PoliticaSedes.regla(rol).minimo() > 0)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                DatosTrabajador.rolConTienda(rol) ? "Elige la tienda donde trabajará" : "Elige al menos una sede donde trabaja");
+                PoliticaSedes.requiereTienda(rol) ? "Elige la tienda donde trabajará" : "Elige al menos una sede donde trabaja");
         String username = request.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         var documento = DatosTrabajador.documento(request.tipoDocumento(), request.documento());
         String correo = DatosTrabajador.correo(request.correo());

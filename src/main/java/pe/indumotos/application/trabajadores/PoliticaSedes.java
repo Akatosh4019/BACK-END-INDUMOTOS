@@ -4,56 +4,85 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Reglas sobre en qué sedes trabaja cada rol. Fuente única para crear cuentas, cambiar sedes,
- * cambiar el rol, asignar la tienda de venta y para el formulario de Trabajadores.
- * - Vitrina: exactamente una tienda (la pantalla muestra el stock de esa tienda).
- * - Comercial y Facturación: una o varias tiendas.
- * - Administración: no necesita sede (consulta todas).
- * - Los demás roles, incluidos los creados en Roles y permisos: una o varias sedes de cualquier tipo.
+ * Reglas sobre dónde trabaja cada rol. Fuente única para crear cuentas, cambiar la sede, cambiar el rol,
+ * asignar la tienda de venta, el alcance de las bandejas y el formulario de Trabajadores.
+ *
+ * <p>Según el análisis del negocio (entrevistas 3 y 4), cada trabajador trabaja en <b>una sola sede</b>
+ * (Moisés en el almacén, Comercial y Facturación en su tienda). El rol decide de qué tipo es esa sede.
+ * Administración e Inventarios tienen alcance sobre todas las sedes y no necesitan una.</p>
  */
 public final class PoliticaSedes {
-    /** Tipos de sede que puede tener un rol y cuántas como mínimo y como máximo. */
-    public record Regla(Set<String> tipos, int minimo, int maximo) {
+    /**
+     * @param tipos         tipos de sede que puede tener el rol
+     * @param obligatoria   si la cuenta debe tener una sede
+     * @param alcanceGlobal si ve la información de todas las sedes (no se restringe por la suya)
+     */
+    public record Regla(Set<String> tipos, boolean obligatoria, boolean alcanceGlobal) {
         public boolean soloTiendas() { return tipos.equals(Set.of("TIENDA")); }
+        public int minimo() { return obligatoria ? 1 : 0; }
+        public int maximo() { return MAXIMO_SEDES; }
     }
 
-    public static final int MAXIMO_SEDES = 10;
-    private static final Set<String> TODAS = Set.of("ALMACEN", "TIENDA", "TALLER", "DESPACHO");
+    /** Cada trabajador trabaja en una sola sede. */
+    public static final int MAXIMO_SEDES = 1;
+    /** Orden en que se muestran los tipos de sede. */
+    public static final List<String> TIPOS = List.of("ALMACEN", "TIENDA", "TALLER", "DESPACHO");
+    private static final Set<String> TODAS = Set.copyOf(TIPOS);
+    private static final Set<String> TIENDA = Set.of("TIENDA");
     private static final Map<String, Regla> REGLAS = Map.of(
-        "VITRINA", new Regla(Set.of("TIENDA"), 1, 1),
-        "COMERCIAL", new Regla(Set.of("TIENDA"), 1, MAXIMO_SEDES),
-        "FACTURACION", new Regla(Set.of("TIENDA"), 1, MAXIMO_SEDES),
-        "ADMIN", new Regla(TODAS, 0, MAXIMO_SEDES));
-    private static final Regla POR_DEFECTO = new Regla(TODAS, 1, MAXIMO_SEDES);
+        "VITRINA", new Regla(TIENDA, true, false),
+        "COMERCIAL", new Regla(TIENDA, true, false),
+        "FACTURACION", new Regla(TIENDA, true, false),
+        "ALMACEN", new Regla(Set.of("ALMACEN", "DESPACHO"), true, false),
+        "ENSAMBLAJE", new Regla(Set.of("TALLER", "ALMACEN", "TIENDA"), true, false),
+        "INVENTARIOS", new Regla(TODAS, false, true),
+        "ADMIN", new Regla(TODAS, false, true));
+    /** Roles creados en Roles y permisos: una sede de cualquier tipo. */
+    private static final Regla POR_DEFECTO = new Regla(TODAS, true, false);
 
     private PoliticaSedes() {}
 
     public static Regla regla(String rol) { return REGLAS.getOrDefault(rol, POR_DEFECTO); }
 
-    /** El rol trabaja en tiendas concretas (vende o muestra stock de una tienda). */
     public static boolean requiereTienda(String rol) { return regla(rol).soloTiendas(); }
 
-    /** Roles que trabajan por tienda, para consultas SQL. */
+    public static boolean alcanceGlobal(String rol) { return regla(rol).alcanceGlobal(); }
+
+    /** Tipos de sede permitidos para el rol, en orden de presentación. */
+    public static List<String> tipos(String rol) {
+        var permitidos = regla(rol).tipos();
+        return TIPOS.stream().filter(permitidos::contains).toList();
+    }
+
     public static List<String> rolesConTienda() {
         return REGLAS.entrySet().stream().filter(e -> e.getValue().soloTiendas()).map(Map.Entry::getKey).sorted().toList();
     }
 
-    /**
-     * Valida las sedes elegidas para un rol a partir de sus tipos (ALMACEN, TIENDA…).
-     * Devuelve el mensaje de error para el usuario, o {@code null} si son válidas.
-     */
+    /** Devuelve el motivo por el que las sedes no cumplen la regla del rol, o null si la cumplen. */
     public static String validar(String rol, Collection<String> tiposElegidos) {
         Regla r = regla(rol);
         int cantidad = tiposElegidos.size();
         if (cantidad < r.minimo())
-            return r.soloTiendas() ? "Elige la tienda donde trabajará" : "Elige al menos una sede donde trabaja";
-        if (cantidad > r.maximo())
-            return r.maximo() == 1 ? "Una cuenta de Vitrina pertenece a una sola tienda"
-                : "Un trabajador puede tener hasta " + r.maximo() + " sedes";
+            return r.soloTiendas() ? "Elige la tienda donde trabajará" : "Elige la sede donde trabaja";
+        if (cantidad > MAXIMO_SEDES)
+            return "Cada trabajador trabaja en una sola sede";
         if (!r.tipos().containsAll(tiposElegidos))
-            return r.soloTiendas() ? "Este rol solo puede trabajar en tiendas" : "Tipo de sede no válido";
+            return r.soloTiendas() ? "Este rol solo puede trabajar en una tienda"
+                : "Este rol trabaja en: " + tipos(rol).stream().map(PoliticaSedes::nombreTipo)
+                    .collect(Collectors.joining(", "));
         return null;
+    }
+
+    public static String nombreTipo(String tipo) {
+        return switch (tipo) {
+            case "ALMACEN" -> "almacén";
+            case "TIENDA" -> "tienda";
+            case "TALLER" -> "taller";
+            case "DESPACHO" -> "despacho";
+            default -> tipo.toLowerCase(java.util.Locale.ROOT);
+        };
     }
 }

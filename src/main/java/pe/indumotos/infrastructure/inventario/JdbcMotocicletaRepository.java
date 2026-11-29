@@ -161,8 +161,7 @@ public class JdbcMotocicletaRepository implements MotocicletaRepository {
     }
 
     private String ocultarChasis(String chasisCompleto) {
-        if (chasisCompleto == null || chasisCompleto.length() <= 4) return "****";
-        return "**** " + chasisCompleto.substring(chasisCompleto.length() - 4);
+        return pe.indumotos.application.inventario.ChasisVista.de(chasisCompleto);
     }
 
     private Motocicleta mapear(ResultSet rs, int rowNum) throws SQLException {

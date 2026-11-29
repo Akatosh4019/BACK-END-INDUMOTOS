@@ -88,7 +88,7 @@ class PermisoServiceTest {
     void noSeCambiaElRolSiLasSedesNoCumplenLasReglasDelNuevo() {
         // miguel trabaja en un almacén: no puede pasar a Vitrina ni a Comercial (solo tiendas).
         var error = assertThrows(ResponseStatusException.class, () -> service.cambiarRol(2, "VITRINA"));
-        assertTrue(error.getReason().contains("solo puede trabajar en tiendas"));
+        assertTrue(error.getReason().contains("solo puede trabajar en una tienda"));
         assertThrows(ResponseStatusException.class, () -> service.cambiarRol(2, "COMERCIAL"));
         assertEquals("INVENTARIOS", service.consultar(2).rolCodigo());
         service.cambiarRol(2, "ALMACEN");
@@ -100,6 +100,17 @@ class PermisoServiceTest {
         assertEquals("PANTALLA", service.consultarPropios("vitrina").modo());
         assertEquals("TRABAJADOR", service.consultarPropios("miguel").modo());
         assertEquals("TRABAJADOR", service.consultarPropios("admin").modo());
+    }
+
+    @Test
+    void avisaCuandoLaSedeNoCumpleLaReglaDelRol() {
+        // Vitrina (id 3) tiene su tienda; Administración no necesita sede.
+        assertNull(service.consultar(3).avisoSede());
+        assertNull(service.consultar(1).avisoSede());
+        repository.sedes.put(3L, List.of("TIENDA", "TIENDA"));
+        assertEquals("Cada trabajador trabaja en una sola sede", service.consultar(3).avisoSede());
+        repository.sedes.remove(3L);
+        assertEquals("Elige la tienda donde trabajará", service.consultar(3).avisoSede());
     }
 
     private static class Memoria implements PermisoRepository {

@@ -88,10 +88,10 @@ class RecuperacionAccesoTest {
     @SuppressWarnings("unchecked")
     void unCodigoIncorrectoSumaIntentoYResponde400SinCambiarLaClave() {
         when(jdbc.query(contains("FROM usuario WHERE estado='ACTIVO'"), any(ResultSetExtractor.class), eq("ana"), eq("ana")))
-            .thenReturn(new Object[]{3L, "ana@correo.pe", "Ana"});
+            .thenReturn(new Object[]{3L, "ana@correo.pe", "Ana", "ana"});
         when(jdbc.query(contains("FROM codigo_recuperacion"), any(ResultSetExtractor.class), eq(3L), any(), eq(5)))
             .thenReturn(new Object[]{50L, RecuperacionAcceso.hash(3L, "123456")});
-        assertThrows(ResponseStatusException.class, () -> servicio.confirmar("ana", "654321", "NuevaClaveSegura1"));
+        assertThrows(ResponseStatusException.class, () -> servicio.confirmar("ana", "654321", "NuevaClave-Segura1"));
         verify(jdbc).update(contains("intentos=intentos+1"), eq(50L));
         verify(jdbc, never()).update(contains("UPDATE usuario SET clave_hash"), anyString(), anyLong());
     }
@@ -99,12 +99,12 @@ class RecuperacionAccesoTest {
     @Test
     @SuppressWarnings("unchecked")
     void elCodigoCorrectoCambiaLaClaveCierraSesionesYAvisaPorCorreo() {
-        when(encoder.encode("NuevaClaveSegura1")).thenReturn("hash-bcrypt");
+        when(encoder.encode("NuevaClave-Segura1")).thenReturn("hash-bcrypt");
         when(jdbc.query(contains("FROM usuario WHERE estado='ACTIVO'"), any(ResultSetExtractor.class), eq("ana"), eq("ana")))
-            .thenReturn(new Object[]{3L, "ana@correo.pe", "Ana"});
+            .thenReturn(new Object[]{3L, "ana@correo.pe", "Ana", "ana"});
         when(jdbc.query(contains("FROM codigo_recuperacion"), any(ResultSetExtractor.class), eq(3L), any(), eq(5)))
             .thenReturn(new Object[]{50L, RecuperacionAcceso.hash(3L, "123456")});
-        servicio.confirmar("ana", "123 456", "NuevaClaveSegura1");
+        servicio.confirmar("ana", "123 456", "NuevaClave-Segura1");
         verify(jdbc).update(contains("sesion_version=sesion_version+1"), eq("hash-bcrypt"), eq(3L));
         verify(jdbc).update(contains("INSERT INTO bitacora_cambio"), eq(3L), eq("recuperacion-correo"));
         assertEquals("Tu contraseña de Indumotos fue cambiada", correo.enviados.get(0)[1]);

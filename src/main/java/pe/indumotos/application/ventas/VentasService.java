@@ -76,10 +76,8 @@ public class VentasService {
             "id_asignador=EXCLUDED.id_asignador,asignada_en=CURRENT_TIMESTAMP",
             usuarioId,tiendaId,actor);
         if(n==0) throw error(HttpStatus.BAD_REQUEST,"No se pudo asignar la tienda");
-        // Una cuenta de una sola tienda (Vitrina) cambia de tienda; las demás suman la nueva como principal.
-        if(PoliticaSedes.regla(rol).maximo()==1)
-            jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=? AND id_ubicacion<>?",usuarioId,tiendaId);
-        jdbc.update("UPDATE usuario_sede SET principal=false WHERE id_usuario=? AND id_ubicacion<>?",usuarioId,tiendaId);
+        // Cada trabajador tiene una sola sede (PoliticaSedes): la tienda nueva reemplaza a la anterior.
+        jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=? AND id_ubicacion<>?",usuarioId,tiendaId);
         jdbc.update("INSERT INTO usuario_sede(id_usuario,id_ubicacion,principal,id_asignador) " +
             "SELECT ?,?,true,id_usuario FROM usuario WHERE nombre_usuario=? " +
             "ON CONFLICT(id_usuario,id_ubicacion) DO UPDATE SET principal=true",usuarioId,tiendaId,actor);

@@ -53,7 +53,8 @@ class DatosTrabajadorTest {
 
     @Test
     void validaElTelefono() {
-        assertEquals("+51 987 654 321", DatosTrabajador.telefono(" +51 987 654 321 "));
+        assertEquals("987 654 321", DatosTrabajador.telefono(" +51 987 654 321 ")); // misma regla que Mi perfil
+        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.telefono("01 4567890")); // fijo: no es celular
         assertThrows(ResponseStatusException.class, () -> DatosTrabajador.telefono("abc"));
     }
 

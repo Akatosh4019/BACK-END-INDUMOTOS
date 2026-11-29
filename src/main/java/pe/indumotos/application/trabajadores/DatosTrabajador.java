@@ -40,11 +40,17 @@ public final class DatosTrabajador {
         return correo;
     }
 
+    /**
+     * Regla única de teléfono (Trabajadores y Mi perfil): celular peruano de 9 dígitos que empieza con 9,
+     * con o sin +51. Se guarda como "987 654 321". Vacío quita el teléfono.
+     */
     public static String telefono(String valor) {
-        if (valor == null || valor.isBlank()) return null;
-        String telefono = valor.trim();
-        if (!telefono.matches("[+0-9 -]{6,30}")) throw invalido("El teléfono no es válido");
-        return telefono;
+        String digitos = valor == null ? "" : valor.replaceAll("[\\s-]", "");
+        if (digitos.isEmpty()) return null;
+        if (digitos.startsWith("+51")) digitos = digitos.substring(3);
+        else if (digitos.startsWith("51") && digitos.length() == 11) digitos = digitos.substring(2);
+        if (!digitos.matches("9\\d{8}")) throw invalido("Escribe un celular de 9 dígitos que empiece con 9");
+        return digitos.substring(0, 3) + " " + digitos.substring(3, 6) + " " + digitos.substring(6);
     }
 
     private static ResponseStatusException invalido(String mensaje) {

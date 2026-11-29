@@ -5,10 +5,13 @@ import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.inventario.PreparacionMotos;
+import java.util.List;
 
 class GestionarSeguimientoTest {
     private final SeguimientoRepository repo=mock(SeguimientoRepository.class);
-    private final GestionarSeguimiento servicio=new GestionarSeguimiento(repo);
+    private final PreparacionMotos preparacion=mock(PreparacionMotos.class);
+    private final GestionarSeguimiento servicio=new GestionarSeguimiento(repo,preparacion);
 
     @Test
     void noActualizaSolicitudInexistente() {
@@ -49,6 +52,24 @@ class GestionarSeguimientoTest {
         when(repo.unidadesCompletas(5)).thenReturn(true);
         servicio.avanzar(5,"ATENDIDA",null,"almacen");
         verify(repo).agregar(5,"ATENDIDA",null,"almacen");
+    }
+
+    @Test
+    void alAtenderLasMotosAsignadasQuedanArmadas() {
+        when(repo.bloquearSolicitud(5)).thenReturn(true);
+        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"EN_PREPARACION","almacen",null,null));
+        when(repo.unidadesCompletas(5)).thenReturn(true);
+        when(repo.unidadesAsignadas(5)).thenReturn(List.of(11L,12L));
+        servicio.avanzar(5,"ATENDIDA",null,"moises");
+        verify(preparacion).registrarVarias(List.of(11L,12L),"ARMADA","Solicitud de ensamblaje #5 atendida","moises");
+    }
+
+    @Test
+    void rechazarNoCambiaLaPreparacion() {
+        when(repo.bloquearSolicitud(5)).thenReturn(true);
+        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"EN_PREPARACION","almacen",null,null));
+        servicio.avanzar(5,"RECHAZADA","Sin stock","moises");
+        verify(preparacion,never()).registrarVarias(any(),any(),any(),any());
     }
 
     @Test

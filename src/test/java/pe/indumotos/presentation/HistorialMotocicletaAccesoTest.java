@@ -39,6 +39,8 @@ class HistorialMotocicletaAccesoTest {
   context=new AnnotationConfigWebApplicationContext();context.setServletContext(new MockServletContext());context.register(Config.class);context.refresh();
   permisos=context.getBean(PermisoService.class);consulta=context.getBean(ConsultarHistorialMotocicleta.class);
   when(context.getBean(JdbcTemplate.class).query(anyString(),org.mockito.ArgumentMatchers.<ResultSetExtractor<UserDetails>>any(),eq("inventarios-demo"))).thenReturn(User.withUsername("inventarios-demo").password("no-usada").authorities("ROLE_INVENTARIOS").build());
+  // Cada petición revisa si la cuenta tiene una contraseña temporal pendiente (ClaveTemporalFilter): aquí no la tiene.
+  when(context.getBean(JdbcTemplate.class).query(startsWith("SELECT u.debe_cambiar_clave"),org.mockito.ArgumentMatchers.<ResultSetExtractor<Boolean>>any(),eq("inventarios-demo"))).thenReturn(false);
   // Las ramas oficiales más recientes comprueban también la versión de sesión.
   when(context.getBean(JdbcTemplate.class).queryForObject("SELECT sesion_version FROM usuario WHERE nombre_usuario=?",Long.class,"inventarios-demo")).thenReturn(0L);
   when(context.getBean(JwtDecoder.class).decode("token-demo")).thenReturn(Jwt.withTokenValue("token-demo").header("alg","HS256").subject("inventarios-demo").claim("cv",0L).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(900)).build());

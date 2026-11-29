@@ -10,8 +10,9 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.application.ComercialService;
+import pe.indumotos.application.ventas.solicitudes.SolicitudesVenta;
 import pe.indumotos.application.inventario.DisponibilidadService;
+import pe.indumotos.application.inventario.PreparacionMotos;
 import pe.indumotos.application.seguridad.PermisoService;
 import pe.indumotos.application.ventas.VentasService;
 import pe.indumotos.infrastructure.seguridad.JdbcPermisoRepository;
@@ -19,7 +20,7 @@ import pe.indumotos.infrastructure.solicitudes.JdbcAsignacionRepository;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ComercialPostgresTest {
-    JdbcTemplate jdbc;TransactionTemplate tx;ComercialService servicio;DisponibilidadService disponibilidad;String schema;
+    JdbcTemplate jdbc;TransactionTemplate tx;SolicitudesVenta servicio;DisponibilidadService disponibilidad;String schema;
     @BeforeAll void preparar() {
         Assumptions.assumeTrue(System.getenv("COMERCIAL_TEST_DB_URL")!=null,"Requiere PostgreSQL de pruebas");
         schema="prueba_comercial_"+UUID.randomUUID().toString().replace("-","");
@@ -28,7 +29,7 @@ class ComercialPostgresTest {
         Flyway.configure().dataSource(ds).schemas(schema).locations("classpath:db/migration").load().migrate();
         jdbc=new JdbcTemplate(ds);tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
         disponibilidad=new DisponibilidadService(jdbc);
-        servicio=new ComercialService(jdbc,disponibilidad,new PermisoService(new JdbcPermisoRepository(jdbc)),new VentasService(jdbc));
+        servicio=new SolicitudesVenta(jdbc,disponibilidad,new PermisoService(new JdbcPermisoRepository(jdbc)),new VentasService(jdbc),new PreparacionMotos(jdbc));
     }
     @AfterAll void limpiar(){if(jdbc!=null&&schema.matches("prueba_comercial_[a-f0-9]+"))jdbc.execute("DROP SCHEMA "+schema+" CASCADE");}
     private void caso(java.util.function.LongConsumer prueba) {
@@ -40,11 +41,14 @@ class ComercialPostgresTest {
             long moto=jdbc.queryForObject("INSERT INTO motocicleta(id_llegada,marca,modelo,color,chasis_completo,numero_motor,dua,item_dua,id_creador) VALUES(?,'RONCO','CITY','GRIS','PRUEBA00001234','MOTOR','DUA','1',?) RETURNING id_motocicleta",Long.class,llegada,admin);
             long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
             jdbc.update("INSERT INTO movimiento_motocicleta(id_motocicleta,tipo,id_destino,id_registrador,ocurrido_en) VALUES(?,'UBICACION',?,?,CURRENT_TIMESTAMP)",moto,tienda,admin);
+            // Quien prepara solo atiende motos de su sede: Moisés trabaja donde está la moto.
+            jdbc.update("INSERT INTO usuario_sede(id_usuario,id_ubicacion,principal,id_asignador) SELECT id_usuario,?,true,? FROM usuario WHERE nombre_usuario='moises'",tienda,admin);
             try{prueba.accept(moto);}finally{status.setRollbackOnly();}
         });
     }
     @Test void filtrosYPreparacionNoInventada(){caso(id->{
         var r=servicio.buscar("RONCO","CITY","GRIS","",0,"sixto");assertEquals(1,r.totalElementos());
+        assertEquals("**** 1234",r.items().getFirst().chasisVista()); // sin chasis completo, motor ni DUA
         assertEquals(id,r.items().getFirst().id());assertEquals("SIN_CONFIRMAR",r.items().getFirst().preparacion());
         assertEquals(1,servicio.buscar("","","","1234",0,"sixto").totalElementos());
         assertEquals(0,servicio.buscar("","","","9999",0,"sixto").totalElementos());

@@ -29,7 +29,8 @@ services:
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Definir JWT_SECRET_BASE64 en .env}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
       DNI_API_TOKEN: ${DNI_API_TOKEN:-}
-      DNI_API_URL: ${DNI_API_URL:-https://api.json.pe/api/dni}
+      DNI_API_URL: ${DNI_API_URL:-}
+      DNI_PROVEEDOR: ${DNI_PROVEEDOR:-apisperu}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-demo}
     ports:
       - "127.0.0.1:8080:8080"

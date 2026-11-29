@@ -3,11 +3,9 @@ package pe.indumotos.infrastructure.trabajadores;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import pe.indumotos.application.trabajadores.ConsultaDni;
@@ -15,15 +13,13 @@ import pe.indumotos.application.trabajadores.ConsultaDni;
 /**
  * Consulta de DNI con JSON.pe (https://docs.json.pe): POST {"dni": "########"} con token Bearer.
  * Respuesta: {"success": true, "data": {"nombres", "apellido_paterno", "apellido_materno", ...}}.
- * El token se configura con DNI_API_TOKEN y nunca se envía al navegador.
+ * Alternativa a APIsPERU: se elige con DNI_PROVEEDOR=jsonpe. El token nunca se envía al navegador.
  */
-@Component
 public class JsonPeConsultaDni implements ConsultaDni {
     private final RestClient http;
     private final String token;
 
-    public JsonPeConsultaDni(@Value("${DNI_API_URL:https://api.json.pe/api/dni}") String url,
-                             @Value("${DNI_API_TOKEN:}") String token) {
+    public JsonPeConsultaDni(String url, String token) {
         SimpleClientHttpRequestFactory tiempos = new SimpleClientHttpRequestFactory();
         tiempos.setConnectTimeout(Duration.ofSeconds(5));
         tiempos.setReadTimeout(Duration.ofSeconds(8));

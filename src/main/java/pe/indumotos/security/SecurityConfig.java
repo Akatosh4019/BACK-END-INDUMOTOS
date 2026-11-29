@@ -89,7 +89,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/atencion").access(exige("VENTA_ATENDER"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/preparacion").access(exige("PREPARACION_ACTUALIZAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/venta").access(exigeTodos("VENTA_ATENDER", "VENTAS_REGISTRAR", "TIENDA_CONSULTAR"))
-                .requestMatchers(HttpMethod.GET, "/api/v1/comercial/solicitudes", "/api/v1/comercial/solicitudes/**").access(exigeAlguno("VENTA_SOLICITAR", "VENTA_ATENDER", "PREPARACION_ACTUALIZAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/comercial/solicitudes", "/api/v1/comercial/solicitudes/**").access(exigeAlguno("VENTA_SOLICITAR", "VENTA_ATENDER"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/consulta-dni/*").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/tienda")

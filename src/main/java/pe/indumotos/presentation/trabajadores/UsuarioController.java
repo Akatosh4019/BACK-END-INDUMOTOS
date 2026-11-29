@@ -155,6 +155,8 @@ public class UsuarioController {
             documento.tipo(), documento.numero(), DatosTrabajador.telefono(request.telefono()), correo,
             actor.getName());
         sedes.guardar(id, sedesElegidas, request.sedePrincipalId(), rol, actor.getName());
+        if (java.util.Set.of("ALMACEN","ENSAMBLAJE").contains(rol))
+            jdbc.update("UPDATE mecanico_taller SET id_usuario=? WHERE nombre=upper(?) AND id_usuario IS NULL",id,username);
         return ResponseEntity.created(URI.create("/api/v1/usuarios/" + id))
             .body(new UsuarioCreado(id, request.nombreCompleto().trim(), username, rol));
     }

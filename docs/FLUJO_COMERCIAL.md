@@ -57,3 +57,13 @@ Iniciar ensamblaje permite también un pedido comunicado personalmente. Marca, m
 Solo Facturación y Administración crean pedidos. Almacén los recibe en su bandeja y registra PENDIENTE → EN_PROCESO → TERMINADO. Al iniciar se registra EN_ENSAMBLAJE; al terminar, ARMADA. Cada avance guarda su actor y fecha en pedido_armado_evento. La creación, en cambio, conserva EN_CAJA. La unidad puede estar disponible o vendida pendiente de preparación; se rechazan bloqueos, tránsito, preparación distinta de EN_CAJA y pedidos activos duplicados. El ensamblaje no registra ventas, pagos ni movimientos físicos.
 
 El pedido queda ligado a una reposición si se inicia desde su detalle. La preparación y el traslado continúan como operaciones distintas; una moto armada puede pasar directamente a la coordinación de traslado existente. La bandeja muestra los últimos 100 pedidos y permite filtrar por chasis, modelo, mecánico o estado.
+
+## Bandeja personal y confirmación del mecánico
+
+V51 vincula cada mecánico con una cuenta de usuario y conserva el destinatario en cada pedido. Moisés usa su cuenta de Almacén para sus funciones logísticas y recibe únicamente los ensamblajes asignados a su usuario. Un mecánico con rol Ensamblaje consulta sus propios pedidos sin recibir permisos de reposición o ventas. Facturación y Administración consultan el seguimiento general. Antes de enviar a otro mecánico debe existir una cuenta activa vinculada; crear una cuenta de Almacén o Ensamblaje con el nombre de usuario del catálogo la vincula automáticamente cuando está libre.
+
+La tabla separa marca, modelo, color, chasis, fecha, mecánico, lectura, estado guardado e indicaciones. Ver pedido muestra esos datos y el historial. Abrirlo como destinatario guarda la primera lectura; Facturación no marca el pedido como leído por el mecánico. Ver no inicia el armado. La lista se consulta cada 10 segundos mientras la página está visible.
+
+Los rótulos son En espera (PENDIENTE o EN_ESPERA), Armando (EN_PROCESO) y Armada (TERMINADO). Elegir una opción solo modifica la selección local. Guardar estado abre una confirmación con la unidad y el cambio; Armada exige una casilla explícita. Las solicitudes incluyen estado y versión revisados, por lo que repetir un envío antiguo no encadena avances. Corregir Armada o dejar En espera exige motivo y conserva el historial. Si ya se registró un traslado o existe otro pedido activo, la reapertura se bloquea para evitar inconsistencias. Un pedido no terminado permanece al día siguiente; no se reinicia ni se completa por fecha.
+
+La opción Solicitudes de venta deja de mostrarse para Almacén y Ensamblaje, y la consulta HTTP exige permisos propios de Comercial o Facturación. Mantenimiento sigue fuera de lo implementado.

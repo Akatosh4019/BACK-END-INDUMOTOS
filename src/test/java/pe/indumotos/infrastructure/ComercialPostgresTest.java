@@ -166,22 +166,25 @@ class ComercialPostgresTest {
         assertThrows(ResponseStatusException.class,()->new VentasService(jdbc).registrar("cristian",null,id,"PAGO-2","EB01-OTRA",new BigDecimal("7000.00")));
     });}
 
-    private pe.indumotos.application.EnsamblajeService ensamblaje(){return new pe.indumotos.application.EnsamblajeService(jdbc,servicio,new PermisoService(new JdbcPermisoRepository(jdbc)));}
+    private pe.indumotos.application.EnsamblajeService ensamblaje(){
+        jdbc.update("UPDATE mecanico_taller SET id_usuario=(SELECT id_usuario FROM usuario WHERE nombre_usuario='moises') WHERE nombre IN ('MOISES') AND id_usuario IS NULL");
+        return new pe.indumotos.application.EnsamblajeService(jdbc,servicio,new PermisoService(new JdbcPermisoRepository(jdbc)));}
+    private void avance(pe.indumotos.application.EnsamblajeService s,long id,String estado,String actor){var p=s.listar("admin").stream().filter(x->x.id()==id).findFirst().orElseThrow();s.avanzar(id,new pe.indumotos.application.EnsamblajeService.Cambio(estado,p.estado(),p.actualizadoEn(),true,"Corrección de prueba"),actor);}
     private void caja(long id){jdbc.update("INSERT INTO preparacion_motocicleta_evento(id_motocicleta,estado,motivo,id_actor) SELECT ?,'EN_CAJA','Unidad de prueba',id_usuario FROM usuario WHERE nombre_usuario='admin'",id);}
     @Test void pedidoEnsamblajeLlegaAAlmacenYActualizaPreparacion(){caso(id->{
         jdbc.update("INSERT INTO usuario(id_rol,nombre_completo,nombre_usuario,clave_hash) SELECT id_rol,'Almacén','almacen','hash' FROM rol WHERE codigo='ALMACEN'");
         var s=ensamblaje();assertThrows(ResponseStatusException.class,()->s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","",null),"sixto"));
         caja(id);assertThrows(ResponseStatusException.class,()->s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"NO EXISTE","",null),"admin"));
         var p=s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","Preparar para exhibición",null),"admin");
-        assertEquals(p.id(),s.listar("almacen").getFirst().id());assertEquals("EN_CAJA",servicio.moto(id,"admin").preparacion());
+        assertEquals(p.id(),s.listar("moises").getFirst().id());assertEquals("EN_CAJA",servicio.moto(id,"admin").preparacion());
         assertThrows(ResponseStatusException.class,()->s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"JAIR","",null),"admin"));
-        s.avanzar(p.id(),"EN_PROCESO","almacen");assertEquals("EN_ENSAMBLAJE",servicio.moto(id,"admin").preparacion());
-        s.avanzar(p.id(),"TERMINADO","almacen");assertEquals("ARMADA",servicio.moto(id,"admin").preparacion());assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
-        assertThrows(ResponseStatusException.class,()->s.avanzar(p.id(),"EN_PROCESO","almacen"));
+        avance(s,p.id(),"EN_PROCESO","moises");assertEquals("EN_ENSAMBLAJE",servicio.moto(id,"admin").preparacion());
+        avance(s,p.id(),"TERMINADO","moises");assertEquals("ARMADA",servicio.moto(id,"admin").preparacion());assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+        assertThrows(ResponseStatusException.class,()->avance(s,p.id(),"EN_PROCESO","almacen"));
     });}
     @Test void motoVendidaEnCajaPuedeEnsamblarseSinReabrirVenta(){caso(id->{
         caja(id);registroVentas().guardar(null,entradaVenta(id,UUID.randomUUID(),datosVenta("FINALIZADO","Cliente ficticio"),true),"admin");
-        var p=ensamblaje().crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"GAEL","Pendiente de entrega",null),"admin");
+        var p=ensamblaje().crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","Pendiente de entrega",null),"admin");
         assertNotNull(p);assertEquals("VENDIDA",disponibilidad.consultar(id).estado());
     });}
     @Test void reposicionSeCoordinaAntesDePrepararEnAlmacen(){caso(id->{
@@ -191,10 +194,33 @@ class ComercialPostgresTest {
         jdbc.update("INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador) SELECT ?,'PENDIENTE',id_usuario FROM usuario WHERE nombre_usuario='sixto'",rep);
         assertThrows(ResponseStatusException.class,()->ensamblaje().enviar(rep,"sixto"));
         assertNull(ensamblaje().envios("admin").getFirst().enviadaEn());
-        caja(id);ensamblaje().crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"WILLIAM","",rep),"admin");
+        caja(id);ensamblaje().crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","",rep),"admin");
         assertNotNull(ensamblaje().envios("admin").getFirst().enviadaEn());
         assertEquals(rep,ensamblaje().envios("sixto").getFirst().id());assertTrue(ensamblaje().envios("otro").isEmpty());
         jdbc.update("INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador) SELECT ?,'EN_PREPARACION',id_usuario FROM usuario WHERE nombre_usuario='admin'",rep);
+    });}
+
+    @Test void ensamblajeEsPersonalYLecturaNoSignificaArmando(){caso(id->{
+        caja(id);var s=ensamblaje();var p=s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","Revisar color",null),"admin");
+        assertThrows(ResponseStatusException.class,()->s.listar("sixto"));
+        jdbc.update("INSERT INTO usuario(id_rol,nombre_completo,nombre_usuario,clave_hash) SELECT id_rol,'Jair','jair','hash' FROM rol WHERE codigo='ENSAMBLAJE'");
+        assertTrue(s.listar("jair").isEmpty());assertThrows(ResponseStatusException.class,()->s.ver(p.id(),"jair"));
+        assertNull(s.ver(p.id(),"admin").vistoEn());
+        var visto=s.ver(p.id(),"moises");assertNotNull(visto.vistoEn());assertEquals("moises",visto.vistoPor());assertEquals("PENDIENTE",visto.estado());
+        assertEquals(visto.vistoEn(),s.ver(p.id(),"moises").vistoEn());
+        assertEquals(visto.vistoEn(),s.listar("admin").getFirst().vistoEn());
+    });}
+
+    @Test void confirmarArmadaNoSeEncadenaPorClicsYPermiteCorregir(){caso(id->{
+        caja(id);var s=ensamblaje();var p=s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","",null),"admin");
+        var antiguo=new pe.indumotos.application.EnsamblajeService.Cambio("EN_PROCESO",p.estado(),p.actualizadoEn(),false,"");
+        s.avanzar(p.id(),antiguo,"moises");assertThrows(ResponseStatusException.class,()->s.avanzar(p.id(),antiguo,"moises"));
+        var actual=s.listar("moises").getFirst();
+        assertThrows(ResponseStatusException.class,()->s.avanzar(p.id(),new pe.indumotos.application.EnsamblajeService.Cambio("TERMINADO",actual.estado(),actual.actualizadoEn(),false,""),"moises"));
+        avance(s,p.id(),"TERMINADO","moises");var terminado=s.listar("moises").getFirst();
+        assertThrows(ResponseStatusException.class,()->s.avanzar(p.id(),new pe.indumotos.application.EnsamblajeService.Cambio("PENDIENTE",terminado.estado(),terminado.actualizadoEn(),false,""),"moises"));
+        s.avanzar(p.id(),new pe.indumotos.application.EnsamblajeService.Cambio("PENDIENTE",terminado.estado(),terminado.actualizadoEn(),false,"Marqué terminada por error"),"moises");
+        assertEquals("EN_ESPERA",servicio.moto(id,"admin").preparacion());assertEquals(4,s.historial(p.id(),"moises").size());assertEquals("PENDIENTE",s.listar("moises").getFirst().estado());
     });}
 
 }

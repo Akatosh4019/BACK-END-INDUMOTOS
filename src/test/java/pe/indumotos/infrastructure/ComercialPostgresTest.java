@@ -150,4 +150,20 @@ class ComercialPostgresTest {
         assertThrows(ResponseStatusException.class,()->servicio.guardar(null,entradaVenta(id,UUID.randomUUID(),datosVenta("EN_PROCESO","Duplicado"),false),"admin"));
     });}
 
+    @Test void facturacionVendeDesdeAlmacenSinTrasladarNiArmar(){caso(id->{
+        long admin=jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE nombre_usuario='admin'",Long.class);
+        long almacen=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_ALM'",Long.class);
+        long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
+        long facturador=jdbc.queryForObject("INSERT INTO usuario(id_rol,nombre_completo,nombre_usuario,clave_hash) SELECT id_rol,'Cristian','cristian','hash' FROM rol WHERE codigo='FACTURACION' RETURNING id_usuario",Long.class);
+        new VentasService(jdbc).asignar(facturador,tienda,"admin");
+        jdbc.update("INSERT INTO movimiento_motocicleta(id_motocicleta,tipo,id_destino,id_registrador,ocurrido_en) VALUES(?,'UBICACION',?,?,CURRENT_TIMESTAMP + INTERVAL '1 second')",id,almacen,admin);
+        jdbc.update("INSERT INTO preparacion_motocicleta_evento(id_motocicleta,estado,motivo,id_actor) VALUES(?,'EN_CAJA','Por ensamblar',?)",id,admin);
+        var r=registroVentas().guardar(null,entradaVenta(id,UUID.randomUUID(),datosVenta("FINALIZADO","Cliente ficticio"),true),"cristian");
+        assertNotNull(r.ventaId());assertEquals("VENDIDA",disponibilidad.consultar(id).estado());
+        assertEquals(almacen,jdbc.queryForObject("SELECT id_ubicacion FROM motocicleta_ubicacion_actual WHERE id_motocicleta=?",Long.class,id));
+        assertEquals("EN_CAJA",servicio.moto(id,"admin").preparacion());
+        assertEquals("PENDIENTE_RECOJO",r.datos().estadoMoto());
+        assertThrows(ResponseStatusException.class,()->new VentasService(jdbc).registrar("cristian",null,id,"PAGO-2","EB01-OTRA",new BigDecimal("7000.00")));
+    });}
+
 }

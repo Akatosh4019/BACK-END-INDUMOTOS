@@ -18,7 +18,7 @@ PENDIENTE puede pasar a EN_ATENCION, CANCELADA o RECHAZADA. El solicitante puede
 
 La preparación se registra por unidad y conserva responsable, motivo y fecha. No se deduce a partir de una ubicación. Los registros antiguos sin evento se devuelven como SIN_CONFIRMAR.
 
-La venta reutiliza VentasService: tienda autorizada, referencias de pago y comprobante, importe positivo, moto físicamente en esa tienda, sin tránsito, bloqueo, diferencia pendiente ni venta anterior. Registrar la venta marca VENDIDA únicamente la solicitud atendida y rechaza las otras solicitudes activas de esa unidad con un motivo explícito, dentro de la misma transacción. Se vuelve a validar y bloquear la moto para evitar una venta doble. El pago y la emisión del comprobante son externos.
+La venta reutiliza VentasService: tienda responsable autorizada, referencias de pago y comprobante, importe positivo, moto en esa tienda o en un almacén activo, sin tránsito, bloqueo, diferencia pendiente ni venta anterior. Registrar la venta marca VENDIDA únicamente la solicitud atendida y rechaza las otras solicitudes activas de esa unidad con un motivo explícito, dentro de la misma transacción. Se vuelve a validar y bloquear la moto para evitar una venta doble. El pago y la emisión del comprobante son externos.
 
 No se reserva una moto por enviar, atender o cancelar una solicitud. Solo los responsables autorizados registran la preparación o venta. La entrega final al cliente no forma parte de este cambio. Una moto vendida puede permanecer físicamente en tienda y no se afirma que haya sido entregada.
 
@@ -45,3 +45,5 @@ V49 añade registro_venta_comercial. Guardar EN_PROCESO conserva la disponibilid
 Vendedor y forma de pago ofrecen sugerencias filtradas al escribir y admiten texto propio. Los estados solo admiten las opciones definidas. ELECTRICA se conserva como valor del control entregado por la empresa, sin interpretarlo como trámite finalizado. GAR conserva el identificador del documento de origen; no se deduce que sea el DUA.
 
 Cada guardado aparece en una tabla paginada con búsqueda por cliente, chasis o comprobante y filtro de fechas. Facturación consulta sus propios registros; Administración puede consultar todos. Se puede continuar un registro en proceso y actualizar seguimiento después de confirmar, conservando los datos económicos confirmados. La clave de envío evita duplicar un guardado repetido y solo se permite un registro activo por unidad.
+
+La venta con pago y comprobante confirmados puede registrarse mientras la unidad permanece en un almacén activo, incluso EN_CAJA. La tienda de venta identifica al responsable comercial, no una ubicación física nueva. El registro no crea movimientos ni cambia la preparación. Se mantienen los controles de venta duplicada, tránsito, bloqueos y diferencias pendientes.

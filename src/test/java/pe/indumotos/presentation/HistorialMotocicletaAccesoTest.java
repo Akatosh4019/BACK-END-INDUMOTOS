@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import pe.indumotos.application.*;
+import pe.indumotos.application.seguridad.PermisoService;
 import pe.indumotos.security.SecurityConfig;
 
 class HistorialMotocicletaAccesoTest {
@@ -30,6 +31,7 @@ class HistorialMotocicletaAccesoTest {
   @Bean JdbcTemplate jdbc(){return mock(JdbcTemplate.class);}
   @Bean PermisoService permisos(){return mock(PermisoService.class);}
   @Bean JwtDecoder decoder(){return mock(JwtDecoder.class);}
+  @Bean pe.indumotos.infrastructure.seguridad.SesionRenovableRepository sesiones(){return mock(pe.indumotos.infrastructure.seguridad.SesionRenovableRepository.class);}
   @Bean ConsultarHistorialMotocicleta consulta(){return mock(ConsultarHistorialMotocicleta.class);}
   @Bean HistorialMotocicletaController controller(ConsultarHistorialMotocicleta consulta){return new HistorialMotocicletaController(consulta);}
  }

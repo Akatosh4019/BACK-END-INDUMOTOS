@@ -1,6 +1,6 @@
 # Solicitudes de venta y disponibilidad
 
-La migración V36 incorpora solicitudes de venta vinculadas a motocicletas existentes, historial y eventos de preparación. No duplica fichas ni modifica migraciones oficiales anteriores.
+La migración V45 incorpora solicitudes de venta vinculadas a motocicletas existentes, historial y eventos de preparación. No duplica fichas ni modifica migraciones oficiales anteriores.
 
 ## Acceso
 

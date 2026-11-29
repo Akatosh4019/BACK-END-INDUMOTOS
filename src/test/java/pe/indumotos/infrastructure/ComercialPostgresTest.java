@@ -10,7 +10,12 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.application.*;
+import pe.indumotos.application.ComercialService;
+import pe.indumotos.application.inventario.DisponibilidadService;
+import pe.indumotos.application.seguridad.PermisoService;
+import pe.indumotos.application.ventas.VentasService;
+import pe.indumotos.infrastructure.seguridad.JdbcPermisoRepository;
+import pe.indumotos.infrastructure.solicitudes.JdbcAsignacionRepository;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ComercialPostgresTest {

@@ -3,7 +3,6 @@ package pe.indumotos.presentation.trabajadores;
 import java.net.URI;
 import java.util.Locale;
 import java.util.List;
-import java.util.Set;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -23,16 +22,21 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
+import pe.indumotos.application.trabajadores.DatosTrabajador;
+import pe.indumotos.application.trabajadores.PoliticaSedes;
+import pe.indumotos.application.trabajadores.SedesTrabajador;
 
 @RestController
 @RequestMapping("/api/v1/usuarios")
 public class UsuarioController {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder encoder;
+    private final SedesTrabajador sedes;
 
-    public UsuarioController(JdbcTemplate jdbc, PasswordEncoder encoder) {
+    public UsuarioController(JdbcTemplate jdbc, PasswordEncoder encoder, SedesTrabajador sedes) {
         this.jdbc = jdbc;
         this.encoder = encoder;
+        this.sedes = sedes;
     }
 
     public record CrearUsuario(@NotBlank @Size(max=180) String nombreCompleto,
@@ -41,19 +45,33 @@ public class UsuarioController {
         @NotBlank @Size(max=50) @Pattern(regexp="[A-Za-z_]+") String rolCodigo,
         Long tiendaId,
         @Pattern(regexp="|[A-Za-z0-9-]{5,20}") String documento,
-        @Pattern(regexp="|[+0-9 -]{6,30}") String telefono) {}
+        @Pattern(regexp="|[+0-9 -]{6,30}") String telefono,
+        @Size(max=12) String tipoDocumento,
+        @Size(max=160) String correo,
+        @Size(max=10) List<Long> sedes,
+        Long sedePrincipalId) {
+        /** Constructor anterior (sin tipo de documento, correo ni sedes), usado por pruebas y clientes existentes. */
+        public CrearUsuario(String nombreCompleto, String nombreUsuario, String clave, String rolCodigo,
+                            Long tiendaId, String documento, String telefono) {
+            this(nombreCompleto, nombreUsuario, clave, rolCodigo, tiendaId, documento, telefono, null, null, null, null);
+        }
+    }
+    /** Contraseña temporal que Administración entrega al trabajador; deberá cambiarla al ingresar. */
+    public record RestablecerClave(@NotBlank @Size(min=12, max=100) String clave) {}
     public record UsuarioCreado(Long id, String nombreCompleto, String nombreUsuario, String rolCodigo) {}
     public record UsuarioListado(Long id, String nombreCompleto, String nombreUsuario,
-        String rolCodigo, String estado, Long tiendaId, String tiendaNombre) {}
+        String rolCodigo, String estado, Long tiendaId, String tiendaNombre, String documento,
+        String sedePrincipal, int sedes) {}
     public record PaginaUsuarios(List<UsuarioListado> items, int pagina, int tamano, long totalElementos) {}
-    /** Rol que se puede elegir al crear una cuenta (roles activos de Roles y permisos). */
-    public record RolAsignable(String codigo, String nombre, String descripcion, boolean requiereTienda) {}
-
-    /** Roles cuyas cuentas quedan vinculadas a una tienda. Fuente única para crear y listar. */
-    private static final Set<String> ROLES_CON_TIENDA = Set.of("COMERCIAL", "FACTURACION", "VITRINA");
+    /**
+     * Rol que se puede elegir al crear una cuenta (roles activos de Roles y permisos), con sus reglas de sede
+     * tomadas de {@link PoliticaSedes}: si trabaja por tienda y cuántas sedes puede tener.
+     */
+    public record RolAsignable(String codigo, String nombre, String descripcion, boolean requiereTienda,
+        int minimoSedes, int maximoSedes) {}
 
     static boolean requiereTienda(String rolCodigo) {
-        return rolCodigo != null && ROLES_CON_TIENDA.contains(rolCodigo);
+        return rolCodigo != null && PoliticaSedes.requiereTienda(rolCodigo);
     }
 
     /** Roles activos para el formulario de nuevo trabajador; Administración va al final. */
@@ -61,14 +79,18 @@ public class UsuarioController {
     public List<RolAsignable> rolesAsignables() {
         return jdbc.query("SELECT codigo, nombre, descripcion FROM rol WHERE estado = 'ACTIVO' " +
             "ORDER BY (codigo = 'ADMIN'), id_rol",
-            (rs, n) -> new RolAsignable(rs.getString(1), rs.getString(2), rs.getString(3),
-                requiereTienda(rs.getString(1))));
+            (rs, n) -> {
+                var regla = PoliticaSedes.regla(rs.getString(1));
+                return new RolAsignable(rs.getString(1), rs.getString(2), rs.getString(3),
+                    requiereTienda(rs.getString(1)), regla.minimo(), regla.maximo());
+            });
     }
 
     @GetMapping
     public PaginaUsuarios listar(@RequestParam(defaultValue = "") String buscar,
         @RequestParam(defaultValue = "") String rol,
         @RequestParam(defaultValue = "") String estado,
+        @RequestParam(defaultValue = "0") long sede,
         @RequestParam(defaultValue = "0") int pagina,
         @RequestParam(defaultValue = "10") int tamano) {
         if (pagina < 0 || tamano != 10)
@@ -84,17 +106,24 @@ public class UsuarioController {
         String condiciones = " FROM usuario u JOIN rol r ON r.id_rol=u.id_rol "
             + "LEFT JOIN usuario_tienda ut ON ut.id_usuario=u.id_usuario "
             + "LEFT JOIN ubicacion ti ON ti.id_ubicacion=ut.id_tienda "
+            + "LEFT JOIN usuario_sede sp ON sp.id_usuario=u.id_usuario AND sp.principal "
+            + "LEFT JOIN ubicacion up ON up.id_ubicacion=sp.id_ubicacion "
             + "WHERE (? = '' OR strpos(lower(u.nombre_usuario), lower(?)) > 0 "
-            + "OR strpos(lower(u.nombre_completo), lower(?)) > 0) "
-            + "AND (? = '' OR r.codigo = ?) AND (? = '' OR u.estado = ?)";
-        Object[] parametros = {filtro, filtro, filtro, filtroRol, filtroRol, filtroEstado, filtroEstado};
+            + "OR strpos(lower(u.nombre_completo), lower(?)) > 0 "
+            + "OR strpos(lower(coalesce(u.documento,'')), lower(?)) > 0 "
+            + "OR strpos(lower(coalesce(u.correo,'')), lower(?)) > 0) "
+            + "AND (? = '' OR r.codigo = ?) AND (? = '' OR u.estado = ?) "
+            + "AND (? = 0 OR EXISTS(SELECT 1 FROM usuario_sede fs WHERE fs.id_usuario=u.id_usuario AND fs.id_ubicacion=?))";
+        Object[] parametros = {filtro, filtro, filtro, filtro, filtro, filtroRol, filtroRol, filtroEstado, filtroEstado, sede, sede};
         Long total = jdbc.queryForObject("SELECT count(*)" + condiciones, Long.class, parametros);
         List<UsuarioListado> cuentas = jdbc.query(
-            "SELECT u.id_usuario,u.nombre_completo,u.nombre_usuario,r.codigo,u.estado,ut.id_tienda,ti.nombre"
+            "SELECT u.id_usuario,u.nombre_completo,u.nombre_usuario,r.codigo,u.estado,ut.id_tienda,ti.nombre,u.documento," +
+            "up.nombre,(SELECT count(*) FROM usuario_sede x WHERE x.id_usuario=u.id_usuario)"
                 + condiciones + " ORDER BY u.nombre_usuario,u.id_usuario LIMIT ? OFFSET ?",
             (rs, row) -> new UsuarioListado(rs.getLong(1), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getString(5),rs.getObject(6,Long.class),rs.getString(7)),
-            filtro, filtro, filtro, filtroRol, filtroRol, filtroEstado, filtroEstado,
+                rs.getString(4), rs.getString(5),rs.getObject(6,Long.class),rs.getString(7),rs.getString(8),
+                rs.getString(9), rs.getInt(10)),
+            filtro, filtro, filtro, filtro, filtro, filtroRol, filtroRol, filtroEstado, filtroEstado, sede, sede,
             tamano, (long) pagina * tamano);
         return new PaginaUsuarios(cuentas, pagina, tamano, total == null ? 0 : total);
     }
@@ -107,33 +136,49 @@ public class UsuarioController {
         Long rolId = jdbc.query("SELECT id_rol FROM rol WHERE codigo = ? AND estado = 'ACTIVO'",
             rs -> rs.next() ? rs.getLong(1) : null, rol);
         if (rolId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol no válido o inactivo");
-        if (request.tiendaId() != null) {
-            if (!requiereTienda(rol))
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La sede solo corresponde a Comercial, Facturación o Vitrina");
-            Boolean tiendaValida = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM ubicacion " +
-                "WHERE id_ubicacion=? AND tipo='TIENDA' AND activo)", Boolean.class, request.tiendaId());
-            if (!Boolean.TRUE.equals(tiendaValida))
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tienda no válida");
-        }
+        // Sedes: lista nueva o, por compatibilidad, la tienda única de clientes anteriores.
+        List<Long> sedesElegidas = request.sedes() != null && !request.sedes().isEmpty() ? request.sedes()
+            : request.tiendaId() != null ? List.of(request.tiendaId()) : List.of();
+        if (sedesElegidas.isEmpty() && PoliticaSedes.regla(rol).minimo() > 0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                PoliticaSedes.requiereTienda(rol) ? "Elige la tienda donde trabajará" : "Elige al menos una sede donde trabaja");
         String username = request.nombreUsuario().trim().toLowerCase(Locale.ROOT);
-        Long id = jdbc.queryForObject("INSERT INTO usuario (id_rol, nombre_completo, nombre_usuario, clave_hash, documento, telefono) " +
-            "VALUES (?, ?, ?, ?, ?, ?) RETURNING id_usuario", Long.class, rolId,
+        var documento = DatosTrabajador.documento(request.tipoDocumento(), request.documento());
+        String correo = DatosTrabajador.correo(request.correo());
+        jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor.getName());
+        // La contraseña inicial la conoce Administración: el trabajador deberá cambiarla al ingresar.
+        Long id = jdbc.queryForObject("INSERT INTO usuario (id_rol, nombre_completo, nombre_usuario, clave_hash, " +
+            "tipo_documento, documento, telefono, correo, id_creador, debe_cambiar_clave) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT id_usuario FROM usuario WHERE nombre_usuario=?), true) " +
+            "RETURNING id_usuario", Long.class, rolId,
             request.nombreCompleto().trim(), username, encoder.encode(request.clave()),
-            normalizarDocumento(request.documento()), normalizarTelefono(request.telefono()));
-        if (request.tiendaId() != null)
-            jdbc.update("INSERT INTO usuario_tienda(id_usuario,id_tienda,id_asignador) " +
-                "SELECT ?,?,id_usuario FROM usuario WHERE nombre_usuario=?", id, request.tiendaId(),
-                actor.getName());
+            documento.tipo(), documento.numero(), DatosTrabajador.telefono(request.telefono()), correo,
+            actor.getName());
+        sedes.guardar(id, sedesElegidas, request.sedePrincipalId(), rol, actor.getName());
         return ResponseEntity.created(URI.create("/api/v1/usuarios/" + id))
             .body(new UsuarioCreado(id, request.nombreCompleto().trim(), username, rol));
     }
 
-    private static String normalizarDocumento(String valor) {
-        return valor == null || valor.isBlank() ? null : valor.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private static String normalizarTelefono(String valor) {
-        return valor == null || valor.isBlank() ? null : valor.trim();
+    /**
+     * Administración asigna una contraseña temporal cuando el trabajador la olvidó.
+     * Se cierran sus sesiones y deberá cambiarla al ingresar; queda en la bitácora sin guardar la clave.
+     */
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/clave")
+    @Transactional
+    public ResponseEntity<Void> restablecerClave(@org.springframework.web.bind.annotation.PathVariable long id,
+        @Valid @RequestBody RestablecerClave request, org.springframework.security.core.Authentication actor) {
+        String cuenta = jdbc.query("SELECT nombre_usuario FROM usuario WHERE id_usuario=? FOR UPDATE",
+            rs -> rs.next() ? rs.getString(1) : null, id);
+        if (cuenta == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Trabajador no encontrado");
+        if (cuenta.equals(actor.getName()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cambia tu propia contraseña desde Mi perfil");
+        if (!pe.indumotos.application.trabajadores.ComposicionClave.cumple(request.clave()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, pe.indumotos.application.trabajadores.ComposicionClave.MENSAJE);
+        jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=true, sesion_version=sesion_version+1, " +
+            "actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(request.clave()), id);
+        jdbc.update("INSERT INTO bitacora_cambio(entidad, entidad_id, accion, actor) VALUES ('usuario', ?, 'CLAVE', ?)",
+            id, actor.getName());
+        return ResponseEntity.noContent().build();
     }
 
     @ExceptionHandler(DuplicateKeyException.class)

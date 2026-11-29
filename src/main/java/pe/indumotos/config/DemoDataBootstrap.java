@@ -62,15 +62,21 @@ public class DemoDataBootstrap implements ApplicationRunner {
             throw new IllegalStateException("DEMO_USUARIOS_CLAVE debe tener al menos 12 caracteres");
         String hash = encoder.encode(claveCuentasDemo);
         for (CuentaDemo c : CUENTAS_DEMO) {
-            int creada = jdbc.update("INSERT INTO usuario (id_rol,nombre_completo,nombre_usuario,clave_hash,documento,telefono) " +
-                "SELECT r.id_rol,?,?,?,?,? FROM rol r WHERE r.codigo=? AND r.estado='ACTIVO' " +
+            int creada = jdbc.update("INSERT INTO usuario (id_rol,nombre_completo,nombre_usuario,clave_hash,tipo_documento,documento,telefono) " +
+                "SELECT r.id_rol,?,?,?,?,?,? FROM rol r WHERE r.codigo=? AND r.estado='ACTIVO' " +
                 "ON CONFLICT (nombre_usuario) DO NOTHING",
-                c.nombre(), c.usuario(), hash, c.documento(), c.telefono(), c.rol());
+                c.nombre(), c.usuario(), hash, c.documento() == null ? null : "DNI", c.documento(), c.telefono(), c.rol());
             if (creada == 1 && c.tienda() != null)
                 jdbc.update("INSERT INTO usuario_tienda (id_usuario,id_tienda,id_asignador) " +
                     "SELECT u.id_usuario,t.id_ubicacion,a.id_usuario FROM usuario u, ubicacion t, usuario a " +
                     "WHERE u.nombre_usuario=? AND t.codigo=? AND t.activo AND a.nombre_usuario=? " +
                     "ON CONFLICT (id_usuario) DO NOTHING", c.usuario(), c.tienda(), adminUsername);
+            // V43: la tienda asignada también es la sede principal del trabajador.
+            if (creada == 1 && c.tienda() != null)
+                jdbc.update("INSERT INTO usuario_sede (id_usuario,id_ubicacion,principal,id_asignador) " +
+                    "SELECT u.id_usuario,t.id_ubicacion,true,a.id_usuario FROM usuario u, ubicacion t, usuario a " +
+                    "WHERE u.nombre_usuario=? AND t.codigo=? AND t.activo AND a.nombre_usuario=? " +
+                    "ON CONFLICT DO NOTHING", c.usuario(), c.tienda(), adminUsername);
         }
     }
 

@@ -61,7 +61,7 @@ public class AuthController {
 
     /** Accesos de la sesión e indicador de contraseña temporal pendiente de reemplazo. */
     public record Sesion(long usuarioId, String nombreUsuario, String rolCodigo,
-        java.util.List<pe.indumotos.application.seguridad.PermisoService.PermisoEfectivo> permisos, boolean debeCambiarClave) {}
+        java.util.List<pe.indumotos.application.seguridad.PermisoService.PermisoEfectivo> permisos, String modo, boolean debeCambiarClave) {}
 
     @GetMapping("/me")
     public Sesion me(org.springframework.security.core.Authentication authentication) {
@@ -69,7 +69,7 @@ public class AuthController {
         Boolean pendiente = jdbc.queryForObject("SELECT debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
             Boolean.class, authentication.getName());
         return new Sesion(accesos.usuarioId(), accesos.nombreUsuario(), accesos.rolCodigo(), accesos.permisos(),
-            Boolean.TRUE.equals(pendiente));
+            accesos.modo(), Boolean.TRUE.equals(pendiente));
     }
 
     @PostMapping("/logout")
@@ -82,10 +82,30 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Límite de intentos fallidos (se inyecta; por defecto uno propio para pruebas unitarias). */
+    private pe.indumotos.security.IntentosLogin intentos = new pe.indumotos.security.IntentosLogin();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setIntentos(pe.indumotos.security.IntentosLogin intentos) { this.intentos = intentos; }
+
+    public LoginResponse login(LoginRequest request, HttpServletResponse response) {
+        return login(request, null, response);
+    }
+
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
-        var result = authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(
-            request.nombreUsuario().trim().toLowerCase(java.util.Locale.ROOT), request.clave()));
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, jakarta.servlet.http.HttpServletRequest http,
+                               HttpServletResponse response) {
+        String usuario = request.nombreUsuario().trim().toLowerCase(java.util.Locale.ROOT);
+        String ip = ipCliente(http);
+        intentos.comprobar(usuario, ip);
+        org.springframework.security.core.Authentication result;
+        try {
+            result = authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(usuario, request.clave()));
+        } catch (org.springframework.security.core.AuthenticationException e) {
+            intentos.registrarFallo(usuario, ip);
+            throw e;
+        }
+        intentos.registrarExito(usuario);
         Instant now = Instant.now();
         long seconds = 900;
         Long version = jdbc.queryForObject("SELECT sesion_version FROM usuario WHERE nombre_usuario=?",
@@ -127,6 +147,37 @@ public class AuthController {
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("indumotos_refresh", valor)
             .httpOnly(true).secure(cookieSegura).sameSite("Strict").path("/api/v1/auth")
             .maxAge(segundos).build().toString());
+    }
+
+    /**
+     * IP real de quien inicia sesión. Detrás de Nginx y el gateway, todos llegan con una IP interna;
+     * solo entonces se confía en X-Real-IP (lo pone Nginx), para que nadie de afuera pueda falsificarla.
+     */
+    static String ipCliente(jakarta.servlet.http.HttpServletRequest http) {
+        if (http == null) return null;
+        String remota = http.getRemoteAddr();
+        String real = http.getHeader("X-Real-IP");
+        if (real != null && !real.isBlank() && esInterna(remota)) return real.trim();
+        return remota;
+    }
+
+    private static boolean esInterna(String ip) {
+        try {
+            var direccion = java.net.InetAddress.getByName(ip);
+            return direccion.isLoopbackAddress() || direccion.isSiteLocalAddress();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @ExceptionHandler(pe.indumotos.security.IntentosLogin.Bloqueado.class)
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> demasiadosIntentos(
+        pe.indumotos.security.IntentosLogin.Bloqueado e) {
+        long minutos = Math.max(1, (e.segundos() + 59) / 60);
+        return org.springframework.http.ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.segundos()))
+            .body(java.util.Map.of("error", "Demasiados intentos. Espera " + minutos + (minutos == 1 ? " minuto" : " minutos")
+                + " o pide ayuda a Administración.", "esperaSegundos", e.segundos()));
     }
 
     @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)

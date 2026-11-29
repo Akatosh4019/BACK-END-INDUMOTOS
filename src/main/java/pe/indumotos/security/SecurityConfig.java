@@ -67,12 +67,24 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/recuperacion/disponible").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/recuperacion/solicitar", "/api/v1/auth/recuperacion/confirmar").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/solicitudes-acceso").access(exige("USUARIOS_CREAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/solicitudes-acceso/*/aprobar", "/api/v1/solicitudes-acceso/*/rechazar").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/perfil").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/perfil/confirmar-clave").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/auth/perfil/usuario", "/api/v1/auth/perfil/clave", "/api/v1/auth/perfil/telefono").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/comercial/opciones", "/api/v1/comercial/motos").access(exige("COMERCIAL_BUSCAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes").access(exige("VENTA_SOLICITAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/cancelacion").access(exige("VENTA_SOLICITAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/atencion").access(exige("VENTA_ATENDER"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/preparacion").access(exige("PREPARACION_ACTUALIZAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/venta").access(exigeTodos("VENTA_ATENDER", "VENTAS_REGISTRAR", "TIENDA_CONSULTAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/comercial/solicitudes", "/api/v1/comercial/solicitudes/**").access(exigeAlguno("VENTA_SOLICITAR", "VENTA_ATENDER", "PREPARACION_ACTUALIZAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").access(exige("USUARIOS_CREAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/consulta-dni/*").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/tienda")
                     .access(exige("COMPANIA_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/modos/compania")
@@ -101,6 +113,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*/datos").access(exige("USUARIOS_CONSULTAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/datos").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/clave").access(exige("USUARIOS_CREAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*/sedes").access(exige("USUARIOS_CONSULTAR"))
+                .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/sedes").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/estado").access(exige("USUARIOS_DESACTIVAR"))
                 .requestMatchers("/api/v1/usuarios/*/rol", "/api/v1/usuarios/*/permisos",
                     "/api/v1/usuarios/*/permisos/*")
@@ -210,9 +224,8 @@ public class SecurityConfig {
             throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Cuenta no disponible");
         }
         if (!user.isEnabled()) throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Cuenta inactiva");
-        var estado = jdbc.query("SELECT sesion_version, debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
-            rs -> rs.next() ? new Object[] {rs.getLong(1), rs.getBoolean(2)} : null, jwt.getSubject());
-        Long versionActual = estado == null ? null : (Long) estado[0];
+        Long versionActual = jdbc.queryForObject("SELECT sesion_version FROM usuario WHERE nombre_usuario=?",
+            Long.class, jwt.getSubject());
         Object versionToken = jwt.getClaim("cv");
         if (!(versionToken instanceof Number numero) || versionActual == null
             || versionActual.longValue() != numero.longValue())
@@ -228,7 +241,9 @@ public class SecurityConfig {
         }
         var autoridades = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>(user.getAuthorities());
         // Contraseña temporal pendiente: ClaveTemporalFilter solo deja pasar lo necesario para reemplazarla.
-        if (Boolean.TRUE.equals(estado[1]))
+        Boolean clavePendiente = jdbc.queryForObject("SELECT debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
+            Boolean.class, jwt.getSubject());
+        if (Boolean.TRUE.equals(clavePendiente))
             autoridades.add(new org.springframework.security.core.authority.SimpleGrantedAuthority(ClaveTemporalFilter.AUTORIDAD));
         return new JwtAuthenticationToken(jwt, autoridades, user.getUsername());
     }

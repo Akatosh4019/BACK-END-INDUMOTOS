@@ -56,6 +56,12 @@ public class JdbcPermisoRepository implements PermisoRepository {
     }
 
     @Override
+    public List<String> tiposSede(long usuarioId) {
+        return jdbc.query("SELECT u.tipo FROM usuario_sede s JOIN ubicacion u ON u.id_ubicacion=s.id_ubicacion " +
+            "WHERE s.id_usuario=? AND u.activo", (rs, row) -> rs.getString(1), usuarioId);
+    }
+
+    @Override
     public void guardarExcepcion(long usuarioId, String codigo, String decision) {
         jdbc.update("INSERT INTO usuario_permiso(id_usuario,id_permiso,decision) " +
             "SELECT ?,id_permiso,? FROM permiso WHERE codigo=? " +

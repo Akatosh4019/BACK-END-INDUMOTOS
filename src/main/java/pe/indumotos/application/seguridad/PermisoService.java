@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.trabajadores.PoliticaSedes;
 
 @Service
 public class PermisoService {
@@ -14,8 +15,16 @@ public class PermisoService {
     public PermisoService(PermisoRepository repository) { this.repository = repository; }
 
     public record PermisoEfectivo(String codigo, boolean porRol, String excepcion, boolean permitido) {}
+    /**
+     * Permisos efectivos de una cuenta. {@code modo} dice cómo se usa la sesión: TRABAJADOR (sistema normal)
+     * o PANTALLA (Vitrina: sin menú, sin aviso de inactividad). Lo decide {@link PoliticaPermisos#modoSesion}.
+     */
     public record Accesos(long usuarioId, String nombreUsuario, String rolCodigo,
-        List<PermisoEfectivo> permisos) {}
+        List<PermisoEfectivo> permisos, String modo) {
+        public Accesos(long usuarioId, String nombreUsuario, String rolCodigo, List<PermisoEfectivo> permisos) {
+            this(usuarioId, nombreUsuario, rolCodigo, permisos, PoliticaPermisos.modoSesion(rolCodigo));
+        }
+    }
 
     public boolean permitido(String nombreUsuario, String codigo) {
         var cuenta = repository.buscarPorNombre(nombreUsuario);
@@ -47,6 +56,10 @@ public class PermisoService {
         String codigo = codigo(rolCodigo);
         if (!repository.existeRolActivo(codigo))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol no válido o inactivo");
+        // Las sedes actuales deben cumplir las reglas del rol nuevo (p. ej. Vitrina: una sola tienda).
+        String sedes = PoliticaSedes.validar(codigo, repository.tiposSede(usuarioId));
+        if (sedes != null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, sedes + ". Ajusta sus sedes antes de cambiar el rol.");
         repository.cambiarRol(usuarioId, codigo);
         return consultar(usuarioId);
     }

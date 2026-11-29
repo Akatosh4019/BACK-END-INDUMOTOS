@@ -84,6 +84,24 @@ class PermisoServiceTest {
         assertFalse(service.permitido("miguel", "REPORTES_CONSULTAR"));
     }
 
+    @Test
+    void noSeCambiaElRolSiLasSedesNoCumplenLasReglasDelNuevo() {
+        // miguel trabaja en un almacén: no puede pasar a Vitrina ni a Comercial (solo tiendas).
+        var error = assertThrows(ResponseStatusException.class, () -> service.cambiarRol(2, "VITRINA"));
+        assertTrue(error.getReason().contains("solo puede trabajar en tiendas"));
+        assertThrows(ResponseStatusException.class, () -> service.cambiarRol(2, "COMERCIAL"));
+        assertEquals("INVENTARIOS", service.consultar(2).rolCodigo());
+        service.cambiarRol(2, "ALMACEN");
+        assertEquals("ALMACEN", service.consultar(2).rolCodigo());
+    }
+
+    @Test
+    void laSesionDeVitrinaEsDePantalla() {
+        assertEquals("PANTALLA", service.consultarPropios("vitrina").modo());
+        assertEquals("TRABAJADOR", service.consultarPropios("miguel").modo());
+        assertEquals("TRABAJADOR", service.consultarPropios("admin").modo());
+    }
+
     private static class Memoria implements PermisoRepository {
         private final Map<Long, String> roles = new HashMap<>(Map.of(1L, "ADMIN", 2L, "INVENTARIOS", 3L, "VITRINA"));
         private final Map<String, String> excepciones = new HashMap<>();
@@ -107,7 +125,7 @@ class PermisoServiceTest {
                 activo ? "ACTIVO" : "INACTIVO", "ACTIVO");
         }
         @Override public boolean existeRolActivo(String codigo) {
-            return List.of("ADMIN", "ALMACEN", "INVENTARIOS").contains(codigo);
+            return List.of("ADMIN", "ALMACEN", "INVENTARIOS", "VITRINA", "COMERCIAL").contains(codigo);
         }
         @Override public boolean existePermiso(String codigo) { return codigos.contains(codigo); }
         @Override public List<Asignacion> asignaciones(long usuarioId) {
@@ -120,6 +138,8 @@ class PermisoServiceTest {
                 }, excepciones.get(usuarioId + ":" + c))).toList();
         }
         @Override public void cambiarRol(long id, String codigo) { roles.put(id, codigo); }
+        private final Map<Long, List<String>> sedes = new HashMap<>(Map.of(2L, List.of("ALMACEN"), 3L, List.of("TIENDA")));
+        @Override public List<String> tiposSede(long id) { return sedes.getOrDefault(id, List.of()); }
         @Override public void guardarExcepcion(long id, String codigo, String decision) {
             excepciones.put(id + ":" + codigo, decision);
         }

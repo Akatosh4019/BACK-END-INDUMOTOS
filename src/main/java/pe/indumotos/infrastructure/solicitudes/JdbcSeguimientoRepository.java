@@ -62,6 +62,14 @@ public class JdbcSeguimientoRepository implements SeguimientoRepository {
     }
 
     @Override
+    public List<Long> unidadesAsignadas(long id) {
+        return jdbc.query("SELECT a.id_motocicleta FROM solicitud_ensamblaje_unidad a " +
+            "JOIN solicitud_ensamblaje_detalle d ON d.id_detalle=a.id_detalle " +
+            "WHERE d.id_solicitud=? AND a.retirada_en IS NULL ORDER BY a.id_motocicleta",
+            (rs, row) -> rs.getLong(1), id);
+    }
+
+    @Override
     public List<Evento> historial(long id) {
         return jdbc.query("SELECT e.id_evento,e.estado,u.nombre_usuario,e.registrado_en,e.motivo " +
             "FROM solicitud_ensamblaje_evento e JOIN usuario u ON u.id_usuario=e.id_registrador " +

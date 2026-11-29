@@ -27,7 +27,8 @@ import pe.indumotos.application.trabajadores.DatosTrabajador;
 @RequestMapping("/api/v1/usuarios/{id}/datos")
 public class TrabajadorController {
     public record Datos(String nombreCompleto, String nombreUsuario, String tipoDocumento, String documento,
-        String telefono, String correo, String creadoPor, boolean debeCambiarClave) {}
+        String telefono, String correo, String creadoPor, boolean debeCambiarClave,
+        java.time.OffsetDateTime claveTemporalVence) {}
     public record Cambio(@NotBlank @Size(max=180) String nombreCompleto,
         @NotBlank @Size(min=3,max=80) @Pattern(regexp="[A-Za-z0-9._-]+") String nombreUsuario,
         @Pattern(regexp="|[A-Za-z0-9-]{5,20}") String documento,
@@ -41,10 +42,11 @@ public class TrabajadorController {
     @GetMapping
     public Datos consultar(@PathVariable long id) {
         Datos datos=jdbc.query("SELECT u.nombre_completo,u.nombre_usuario,u.tipo_documento,u.documento,u.telefono,u.correo," +
-            "c.nombre_usuario,u.debe_cambiar_clave FROM usuario u LEFT JOIN usuario c ON c.id_usuario=u.id_creador " +
+            "c.nombre_usuario,u.debe_cambiar_clave,u.clave_temporal_vence FROM usuario u LEFT JOIN usuario c ON c.id_usuario=u.id_creador " +
             "WHERE u.id_usuario=?",
             rs -> rs.next() ? new Datos(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),
-                rs.getString(5),rs.getString(6),rs.getString(7),rs.getBoolean(8)) : null,id);
+                rs.getString(5),rs.getString(6),rs.getString(7),rs.getBoolean(8),
+                rs.getObject(9, java.time.OffsetDateTime.class)) : null,id);
         if(datos==null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Trabajador no encontrado");
         return datos;
     }

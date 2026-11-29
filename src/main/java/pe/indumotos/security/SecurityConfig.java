@@ -74,8 +74,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/perfil").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/perfil/confirmar-clave").authenticated()
-                .requestMatchers(HttpMethod.PUT, "/api/v1/auth/perfil/usuario", "/api/v1/auth/perfil/clave", "/api/v1/auth/perfil/telefono").authenticated()
+                .requestMatchers(HttpMethod.PUT, "/api/v1/auth/perfil/clave", "/api/v1/auth/perfil/telefono").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/perfil/cerrar-otras-sesiones").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/comercial/opciones", "/api/v1/comercial/motos").access(exige("COMERCIAL_BUSCAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes").access(exige("VENTA_SOLICITAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/cancelacion").access(exige("VENTA_SOLICITAR"))
@@ -113,6 +113,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*/datos").access(exige("USUARIOS_CONSULTAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/datos").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/clave").access(exige("USUARIOS_CREAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*/clave/historial").access(exige("USUARIOS_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*/sedes").access(exige("USUARIOS_CONSULTAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/sedes").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/estado").access(exige("USUARIOS_DESACTIVAR"))
@@ -185,6 +186,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/motocicletas/**").access(exige("INVENTARIO_CONSULTAR"))
                 .anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(this::jwtAuthentication)))
+            .addFilterAfter(new ClaveTemporalFilter(),
+                org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
             .httpBasic(AbstractHttpConfigurer::disable)
             .formLogin(AbstractHttpConfigurer::disable)
             .build();
@@ -237,6 +240,14 @@ public class SecurityConfig {
                 throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Sesión inválida");
             }
         }
-        return new JwtAuthenticationToken(jwt, user.getAuthorities(), user.getUsername());
+        var autoridades = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>(user.getAuthorities());
+        // Contraseña temporal pendiente: ClaveTemporalFilter solo deja pasar lo necesario para reemplazarla.
+        Boolean clavePendiente = jdbc.query("SELECT u.debe_cambiar_clave, r.codigo FROM usuario u " +
+            "JOIN rol r ON r.id_rol=u.id_rol WHERE u.nombre_usuario=?",
+            rs -> rs.next() && pe.indumotos.application.seguridad.PoliticaClave.cambioPendiente(rs.getBoolean(1), rs.getString(2)),
+            jwt.getSubject());
+        if (Boolean.TRUE.equals(clavePendiente))
+            autoridades.add(new org.springframework.security.core.authority.SimpleGrantedAuthority(ClaveTemporalFilter.AUTORIDAD));
+        return new JwtAuthenticationToken(jwt, autoridades, user.getUsername());
     }
 }

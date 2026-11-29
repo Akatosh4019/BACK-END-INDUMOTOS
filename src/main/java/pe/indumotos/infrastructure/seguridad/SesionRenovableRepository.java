@@ -73,6 +73,21 @@ public class SesionRenovableRepository {
             Timestamp.from(ahora), familia);
     }
 
+    /**
+     * Cierra todas las sesiones de la persona salvo la actual (familia indicada). Devuelve cuántas estaban activas.
+     * Al quedar revocadas, sus pases de acceso dejan de valer en la siguiente petición (ver SecurityConfig).
+     */
+    public int revocarOtras(String usuario, UUID familiaActual, Instant ahora) {
+        String condicion = "revocado_en IS NULL AND id_usuario=(SELECT id_usuario FROM usuario WHERE nombre_usuario=?) " +
+            "AND (CAST(? AS uuid) IS NULL OR familia<>CAST(? AS uuid))";
+        Integer activas = jdbc.queryForObject("SELECT count(DISTINCT familia) FROM sesion_renovable WHERE " + condicion +
+            " AND usado_en IS NULL AND expira_en>CURRENT_TIMESTAMP AND limite_en>CURRENT_TIMESTAMP",
+            Integer.class, usuario, familiaActual, familiaActual);
+        jdbc.update("UPDATE sesion_renovable SET revocado_en=? WHERE " + condicion,
+            Timestamp.from(ahora), usuario, familiaActual, familiaActual);
+        return activas == null ? 0 : activas;
+    }
+
     public UUID familia(String token) {
         return jdbc.queryForObject("SELECT familia FROM sesion_renovable WHERE token_hash=?", UUID.class, hash(token));
     }

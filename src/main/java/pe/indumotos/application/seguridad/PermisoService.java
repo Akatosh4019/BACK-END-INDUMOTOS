@@ -18,11 +18,12 @@ public class PermisoService {
     /**
      * Permisos efectivos de una cuenta. {@code modo} dice cómo se usa la sesión: TRABAJADOR (sistema normal)
      * o PANTALLA (Vitrina: sin menú, sin aviso de inactividad). Lo decide {@link PoliticaPermisos#modoSesion}.
+     * {@code avisoSede}: motivo por el que la sede de la cuenta no cumple {@link PoliticaSedes} (null si la cumple).
      */
     public record Accesos(long usuarioId, String nombreUsuario, String rolCodigo,
-        List<PermisoEfectivo> permisos, String modo) {
+        List<PermisoEfectivo> permisos, String modo, String avisoSede) {
         public Accesos(long usuarioId, String nombreUsuario, String rolCodigo, List<PermisoEfectivo> permisos) {
-            this(usuarioId, nombreUsuario, rolCodigo, permisos, PoliticaPermisos.modoSesion(rolCodigo));
+            this(usuarioId, nombreUsuario, rolCodigo, permisos, PoliticaPermisos.modoSesion(rolCodigo), null);
         }
     }
 
@@ -41,7 +42,9 @@ public class PermisoService {
             repository.asignaciones(usuarioId).stream()
                 .map(p -> new PermisoEfectivo(p.codigo(),
                     "ADMIN".equals(cuenta.rolCodigo()) || p.porRol(), p.excepcion(),
-                    efectivo(cuenta, p))).toList());
+                    efectivo(cuenta, p))).toList(),
+            PoliticaPermisos.modoSesion(cuenta.rolCodigo()),
+            PoliticaSedes.validar(cuenta.rolCodigo(), repository.tiposSede(usuarioId)));
     }
 
     public Accesos consultarPropios(String nombreUsuario) {
@@ -56,10 +59,10 @@ public class PermisoService {
         String codigo = codigo(rolCodigo);
         if (!repository.existeRolActivo(codigo))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol no válido o inactivo");
-        // Las sedes actuales deben cumplir las reglas del rol nuevo (p. ej. Vitrina: una sola tienda).
+        // La sede actual debe cumplir la regla del rol nuevo (p. ej. Comercial: una tienda).
         String sedes = PoliticaSedes.validar(codigo, repository.tiposSede(usuarioId));
         if (sedes != null)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, sedes + ". Ajusta sus sedes antes de cambiar el rol.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, sedes + ". Ajusta su sede antes de cambiar el rol.");
         repository.cambiarRol(usuarioId, codigo);
         return consultar(usuarioId);
     }

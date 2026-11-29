@@ -99,6 +99,15 @@ public class AuthController {
             throw e;
         }
         intentos.registrarExito(usuario);
+        // La contraseña inicial o temporal que entregó Administración deja de servir si venció sin reemplazarse.
+        var temporal = jdbc.query("SELECT u.debe_cambiar_clave, u.clave_temporal_vence, r.codigo FROM usuario u " +
+            "JOIN rol r ON r.id_rol=u.id_rol WHERE u.nombre_usuario=?",
+            rs -> rs.next() ? new Object[] {pe.indumotos.application.seguridad.PoliticaClave.cambioPendiente(
+                rs.getBoolean(1), rs.getString(3)), rs.getObject(2, java.time.OffsetDateTime.class)} : null, result.getName());
+        if (temporal != null && Boolean.TRUE.equals(temporal[0])
+            && pe.indumotos.application.seguridad.PoliticaClave.vencida((java.time.OffsetDateTime) temporal[1]))
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN,
+                pe.indumotos.application.seguridad.PoliticaClave.MENSAJE_VENCIDA);
         Instant now = Instant.now();
         long seconds = 900;
         Long version = jdbc.queryForObject("SELECT sesion_version FROM usuario WHERE nombre_usuario=?",
@@ -171,6 +180,13 @@ public class AuthController {
             .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.segundos()))
             .body(java.util.Map.of("error", "Demasiados intentos. Espera " + minutos + (minutos == 1 ? " minuto" : " minutos")
                 + " o pide ayuda a Administración.", "esperaSegundos", e.segundos()));
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public org.springframework.http.ResponseEntity<java.util.Map<String, String>> rechazado(
+        org.springframework.web.server.ResponseStatusException e) {
+        return org.springframework.http.ResponseEntity.status(e.getStatusCode())
+            .body(java.util.Map.of("error", e.getReason() == null ? "Solicitud inválida" : e.getReason()));
     }
 
     @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)

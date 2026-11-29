@@ -102,8 +102,10 @@ public class MotocicletaController {
     public PaginaMotocicletas listar(@RequestParam(required = false) String marca,
         @RequestParam(required = false) String modelo, @RequestParam(required = false) String color,
         @RequestParam(required = false) String chasis,
+        @RequestParam(required = false) Long ubicacionId, @RequestParam(required = false) Long llegadaId,
         @RequestParam(defaultValue = "0") int pagina, @RequestParam(defaultValue = "20") int tamano) {
-        return consultarFiltradas.consultar(marca, modelo, color, chasis, pagina, tamano);
+        return consultarFiltradas.consultar(marca, modelo, color, chasis, ubicacionId, llegadaId,
+            pagina, tamano);
     }
 
     @ExceptionHandler(RegistrarMotocicleta.ChasisDuplicado.class)

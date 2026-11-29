@@ -94,3 +94,12 @@ Estas historias no pertenecen al Sprint 3 oficial (HU-10 a HU-13); estaban en el
 - Medir OCR con varias guías reales: Tesseract puede confundir caracteres de chasis y DUA. Mantener confirmación humana.
 - Acordar con Product Owner el límite de anulación de HU-27 y cerrar tareas de modelado/documentación académica que correspondan.
 - Completar las historias fuera del alcance implementado; esta guía no declara finalizado el producto ni Android.
+
+#### Integración de Distribución y Reportes
+
+Flyway V41 agrega el estado de las combinaciones del catálogo, el historial de edición de solicitudes y el permiso de reportes. V40 corresponde al catálogo de Vitrina.
+
+- Ubicaciones permite editar sedes y cambiar su estado con el permiso `PERMISOS_ASIGNAR`.
+- Solicitudes permite buscar y editar pendientes autorizadas y conserva el historial de cambios.
+- El recorrido y la búsqueda específica por chasis requieren `UBICACIONES_CONSULTAR`. Reportes (`GET /api/v1/reportes/ventas?periodo=SEMANA|MES|ANIO`, en `ReporteController`) requiere `REPORTES_CONSULTAR`, reservado para Administración en `PoliticaPermisos`.
+- El perfil demo incluye ventas ficticias para visualizar los reportes.

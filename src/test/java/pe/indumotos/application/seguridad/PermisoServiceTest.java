@@ -65,24 +65,45 @@ class PermisoServiceTest {
             () -> service.cambiarRol(2, "INEXISTENTE"));
     }
 
+    @Test
+    void laCuentaVitrinaNoRecibeOtrosPermisosNiPorExcepcion() {
+        assertTrue(service.permitido("vitrina", "CATALOGO_VER"));
+        assertThrows(ResponseStatusException.class,
+            () -> service.guardarExcepcion(3, "INVENTARIO_CONSULTAR", "PERMITIR"));
+        assertFalse(service.permitido("vitrina", "INVENTARIO_CONSULTAR"));
+        // Aunque llegara un dato viejo con la excepción guardada, no se concede.
+        repository.guardarExcepcion(3, "INVENTARIO_CONSULTAR", "PERMITIR");
+        assertFalse(service.permitido("vitrina", "INVENTARIO_CONSULTAR"));
+    }
+
+    @Test
+    void reportesSoloParaAdministracionTambienPorExcepcion() {
+        assertTrue(service.permitido("admin", "REPORTES_CONSULTAR"));
+        assertThrows(ResponseStatusException.class,
+            () -> service.guardarExcepcion(2, "REPORTES_CONSULTAR", "PERMITIR"));
+        assertFalse(service.permitido("miguel", "REPORTES_CONSULTAR"));
+    }
+
     private static class Memoria implements PermisoRepository {
-        private final Map<Long, String> roles = new HashMap<>(Map.of(1L, "ADMIN", 2L, "INVENTARIOS"));
+        private final Map<Long, String> roles = new HashMap<>(Map.of(1L, "ADMIN", 2L, "INVENTARIOS", 3L, "VITRINA"));
         private final Map<String, String> excepciones = new HashMap<>();
         private boolean activo = true;
         private boolean omitirAsignacionAdmin;
         private final List<String> codigos = List.of("USUARIOS_CREAR", "PERMISOS_ASIGNAR",
-            "LLEGADAS_REGISTRAR", "FICHAS_REGISTRAR", "INVENTARIO_CONSULTAR", "CATALOGO_GESTIONAR");
+            "LLEGADAS_REGISTRAR", "FICHAS_REGISTRAR", "INVENTARIO_CONSULTAR", "CATALOGO_GESTIONAR",
+            "CATALOGO_VER", "REPORTES_CONSULTAR");
 
         @Override public Cuenta buscarPorNombre(String nombre) {
             return switch (nombre) {
                 case "admin" -> buscarPorId(1);
                 case "miguel" -> buscarPorId(2);
+                case "vitrina" -> buscarPorId(3);
                 default -> null;
             };
         }
         @Override public Cuenta buscarPorId(long id) {
             if (!roles.containsKey(id)) return null;
-            return new Cuenta(id, id == 1 ? "admin" : "miguel", roles.get(id),
+            return new Cuenta(id, id == 1 ? "admin" : id == 2 ? "miguel" : "vitrina", roles.get(id),
                 activo ? "ACTIVO" : "INACTIVO", "ACTIVO");
         }
         @Override public boolean existeRolActivo(String codigo) {
@@ -94,6 +115,7 @@ class PermisoServiceTest {
                 switch (roles.get(usuarioId)) {
                     case "ADMIN" -> !omitirAsignacionAdmin && List.of("USUARIOS_CREAR", "PERMISOS_ASIGNAR", "INVENTARIO_CONSULTAR", "CATALOGO_GESTIONAR").contains(c);
                     case "ALMACEN" -> List.of("LLEGADAS_REGISTRAR", "INVENTARIO_CONSULTAR").contains(c);
+                    case "VITRINA" -> "CATALOGO_VER".equals(c);
                     default -> List.of("FICHAS_REGISTRAR", "INVENTARIO_CONSULTAR").contains(c);
                 }, excepciones.get(usuarioId + ":" + c))).toList();
         }

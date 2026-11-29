@@ -20,23 +20,25 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.seguridad.PoliticaPermisos;
 
 @RestController
 @RequestMapping("/api/v1/roles")
 public class RolController {
+    /** {@code base}: rol inicial del sistema (no se elimina). */
     public record Rol(long id, String codigo, String nombre, String descripcion, String estado,
-        int trabajadores, int permisos) {}
-    public record Permiso(String codigo, String nombre, String descripcion, boolean asignado) {}
-    public record Detalle(Rol rol, List<Permiso> permisos) {}
+        int trabajadores, int permisos, boolean base) {}
+    /** {@code bloqueo}: motivo por el que la casilla no se puede cambiar en este rol, o null. */
+    public record Permiso(String codigo, String nombre, String descripcion, boolean asignado, String bloqueo) {}
+    /** {@code rolFijo}: motivo por el que todo el rol es de solo lectura (ADMIN, VITRINA), o null. */
+    public record Detalle(Rol rol, String rolFijo, List<Permiso> permisos) {}
     public record CambioPermisos(List<String> codigos) {}
     public record DatosRol(String codigo, String nombre, String descripcion) {}
     public record EditarRol(String nombre, String descripcion, String estado) {}
 
     private static final Set<String> ROLES_BASE = Set.of("ADMIN", "ALMACEN", "INVENTARIOS",
-        "COMERCIAL", "FACTURACION", "ENSAMBLAJE");
+        "COMERCIAL", "FACTURACION", "ENSAMBLAJE", "VITRINA");
 
-    private static final Set<String> RESERVADOS = Set.of("USUARIOS_CREAR", "USUARIOS_CONSULTAR",
-        "USUARIOS_DESACTIVAR", "PERMISOS_ASIGNAR", "CATALOGO_GESTIONAR", "COMPANIA_CONSULTAR");
     private final JdbcTemplate jdbc;
 
     public RolController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -127,8 +129,9 @@ public class RolController {
         var permisos = jdbc.query("SELECT p.codigo,p.nombre,p.descripcion," +
             "EXISTS(SELECT 1 FROM rol_permiso rp WHERE rp.id_rol=? AND rp.id_permiso=p.id_permiso) " +
             "FROM permiso p ORDER BY p.codigo", (rs,n) -> new Permiso(rs.getString(1),
-            rs.getString(2),rs.getString(3), "ADMIN".equals(rol.codigo()) || rs.getBoolean(4)), rol.id());
-        return new Detalle(rol, permisos);
+            rs.getString(2),rs.getString(3), "ADMIN".equals(rol.codigo()) || rs.getBoolean(4),
+            PoliticaPermisos.motivoBloqueo(rol.codigo(), rs.getString(1))), rol.id());
+        return new Detalle(rol, PoliticaPermisos.motivoRolFijo(rol.codigo()), permisos);
     }
 
     @PutMapping("/{codigo}/permisos")
@@ -147,11 +150,8 @@ public class RolController {
         Set<String> disponibles = new HashSet<>(jdbc.query("SELECT codigo FROM permiso", (rs,n) -> rs.getString(1)));
         if (!disponibles.containsAll(elegidos))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hay permisos desconocidos");
-        if ("ADMIN".equals(rol.codigo()) && !elegidos.containsAll(disponibles))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Administración conserva todos los permisos");
-        if (!"ADMIN".equals(rol.codigo()) && (!java.util.Collections.disjoint(elegidos, RESERVADOS)
-            || elegidos.contains("VENTAS_REGISTRAR") && !"FACTURACION".equals(rol.codigo())))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El rol incluye permisos reservados");
+        String error = PoliticaPermisos.validar(rol.codigo(), elegidos, disponibles);
+        if (error != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error);
         jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor.getName());
         for (Permiso permiso : consultar(codigo, actor).permisos()) {
             if (permiso.asignado() && !elegidos.contains(permiso.codigo()))
@@ -173,7 +173,7 @@ public class RolController {
             "(SELECT count(*) FROM usuario u WHERE u.id_rol=r.id_rol)," +
             "(SELECT count(*) FROM rol_permiso rp WHERE rp.id_rol=r.id_rol) FROM rol r ORDER BY r.id_rol",
             (rs,n) -> new Rol(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),
-                rs.getString(5),rs.getInt(6),rs.getInt(7)));
+                rs.getString(5),rs.getInt(6),rs.getInt(7),ROLES_BASE.contains(rs.getString(2))));
     }
 
     private void exigirAdministrador(Authentication actor) {

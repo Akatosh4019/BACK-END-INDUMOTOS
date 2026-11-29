@@ -43,18 +43,19 @@ class MotocicletaControllerTest {
         var registrar = mock(RegistrarMotocicleta.class);
         var consulta = mock(ConsultarMotocicletasFiltradas.class);
         var esperado = new PaginaMotocicletas(java.util.List.of(
-            new MotocicletaResumen(8L, "RONCO", "RZ 250", "ROJO", "**** 0042")),
+            new MotocicletaResumen(8L, "RONCO", "RZ 250", "ROJO", "**** 0042", 2L, "TG01-0001")),
             0, 20, 1, 1);
-        when(consulta.consultar("RONCO", null, "ROJO", null, 0, 20)).thenReturn(esperado);
+        when(consulta.consultar("RONCO", null, "ROJO", null, null, 2L, 0, 20)).thenReturn(esperado);
         var controller = new MotocicletaController(registrar,
             mock(pe.indumotos.application.seguridad.PermisoService.class), consulta,
             mock(pe.indumotos.application.inventario.EditarMotocicleta.class),
             mock(org.springframework.jdbc.core.JdbcTemplate.class));
 
-        var respuesta = controller.listar("RONCO", null, "ROJO", null, 0, 20);
+        var respuesta = controller.listar("RONCO", null, "ROJO", null, null, 2L, 0, 20);
 
         assertEquals(1, respuesta.items().size());
         assertEquals("**** 0042", respuesta.items().getFirst().chasisVista());
-        verify(consulta).consultar("RONCO", null, "ROJO", null, 0, 20);
+        assertEquals("TG01-0001", respuesta.items().getFirst().numeroGuia());
+        verify(consulta).consultar("RONCO", null, "ROJO", null, null, 2L, 0, 20);
     }
 }

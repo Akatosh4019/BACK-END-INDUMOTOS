@@ -80,7 +80,8 @@ public class PerfilService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña nueva debe tener entre 12 y 100 caracteres");
         if (encoder.matches(claveNueva, cuenta.claveHash()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña nueva debe ser diferente");
-        jdbc.update("UPDATE usuario SET clave_hash=?, actualizado_en=CURRENT_TIMESTAMP, " +
+        // Reemplazar la contraseña también levanta la obligación de cambiar una contraseña temporal.
+        jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=FALSE, actualizado_en=CURRENT_TIMESTAMP, " +
             "sesion_version=sesion_version+1 WHERE id_usuario=?", encoder.encode(claveNueva), cuenta.id());
     }
 

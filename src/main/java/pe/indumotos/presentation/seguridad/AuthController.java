@@ -59,10 +59,17 @@ public class AuthController {
     public record LoginRequest(@NotBlank String nombreUsuario, @NotBlank String clave) {}
     public record LoginResponse(String accessToken, String tokenType, long expiresIn) {}
 
+    /** Accesos de la sesión e indicador de contraseña temporal pendiente de reemplazo. */
+    public record Sesion(long usuarioId, String nombreUsuario, String rolCodigo,
+        java.util.List<pe.indumotos.application.seguridad.PermisoService.PermisoEfectivo> permisos, boolean debeCambiarClave) {}
+
     @GetMapping("/me")
-    public pe.indumotos.application.seguridad.PermisoService.Accesos me(
-        org.springframework.security.core.Authentication authentication) {
-        return permisos.consultarPropios(authentication.getName());
+    public Sesion me(org.springframework.security.core.Authentication authentication) {
+        var accesos = permisos.consultarPropios(authentication.getName());
+        Boolean pendiente = jdbc.queryForObject("SELECT debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
+            Boolean.class, authentication.getName());
+        return new Sesion(accesos.usuarioId(), accesos.nombreUsuario(), accesos.rolCodigo(), accesos.permisos(),
+            Boolean.TRUE.equals(pendiente));
     }
 
     @PostMapping("/logout")

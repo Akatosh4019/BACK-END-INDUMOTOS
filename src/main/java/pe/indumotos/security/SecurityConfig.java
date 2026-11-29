@@ -100,6 +100,7 @@ public class SecurityConfig {
                     .access(exige("USUARIOS_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*/datos").access(exige("USUARIOS_CONSULTAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/datos").access(exige("USUARIOS_CREAR"))
+                .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/clave").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*/estado").access(exige("USUARIOS_DESACTIVAR"))
                 .requestMatchers("/api/v1/usuarios/*/rol", "/api/v1/usuarios/*/permisos",
                     "/api/v1/usuarios/*/permisos/*")
@@ -170,6 +171,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/motocicletas/**").access(exige("INVENTARIO_CONSULTAR"))
                 .anyRequest().denyAll())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(this::jwtAuthentication)))
+            .addFilterAfter(new ClaveTemporalFilter(),
+                org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
             .httpBasic(AbstractHttpConfigurer::disable)
             .formLogin(AbstractHttpConfigurer::disable)
             .build();
@@ -207,8 +210,9 @@ public class SecurityConfig {
             throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Cuenta no disponible");
         }
         if (!user.isEnabled()) throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Cuenta inactiva");
-        Long versionActual = jdbc.queryForObject("SELECT sesion_version FROM usuario WHERE nombre_usuario=?",
-            Long.class, jwt.getSubject());
+        var estado = jdbc.query("SELECT sesion_version, debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
+            rs -> rs.next() ? new Object[] {rs.getLong(1), rs.getBoolean(2)} : null, jwt.getSubject());
+        Long versionActual = estado == null ? null : (Long) estado[0];
         Object versionToken = jwt.getClaim("cv");
         if (!(versionToken instanceof Number numero) || versionActual == null
             || versionActual.longValue() != numero.longValue())
@@ -222,6 +226,10 @@ public class SecurityConfig {
                 throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Sesión inválida");
             }
         }
-        return new JwtAuthenticationToken(jwt, user.getAuthorities(), user.getUsername());
+        var autoridades = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>(user.getAuthorities());
+        // Contraseña temporal pendiente: ClaveTemporalFilter solo deja pasar lo necesario para reemplazarla.
+        if (Boolean.TRUE.equals(estado[1]))
+            autoridades.add(new org.springframework.security.core.authority.SimpleGrantedAuthority(ClaveTemporalFilter.AUTORIDAD));
+        return new JwtAuthenticationToken(jwt, autoridades, user.getUsername());
     }
 }

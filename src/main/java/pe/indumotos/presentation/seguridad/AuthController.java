@@ -100,8 +100,10 @@ public class AuthController {
         }
         intentos.registrarExito(usuario);
         // La contraseña inicial o temporal que entregó Administración deja de servir si venció sin reemplazarse.
-        var temporal = jdbc.query("SELECT debe_cambiar_clave, clave_temporal_vence FROM usuario WHERE nombre_usuario=?",
-            rs -> rs.next() ? new Object[] {rs.getBoolean(1), rs.getObject(2, java.time.OffsetDateTime.class)} : null, result.getName());
+        var temporal = jdbc.query("SELECT u.debe_cambiar_clave, u.clave_temporal_vence, r.codigo FROM usuario u " +
+            "JOIN rol r ON r.id_rol=u.id_rol WHERE u.nombre_usuario=?",
+            rs -> rs.next() ? new Object[] {pe.indumotos.application.seguridad.PoliticaClave.cambioPendiente(
+                rs.getBoolean(1), rs.getString(3)), rs.getObject(2, java.time.OffsetDateTime.class)} : null, result.getName());
         if (temporal != null && Boolean.TRUE.equals(temporal[0])
             && pe.indumotos.application.seguridad.PoliticaClave.vencida((java.time.OffsetDateTime) temporal[1]))
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN,

@@ -9,9 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Sedes donde trabaja cada trabajador (almacén, tienda o taller). Puede tener varias y una es la principal.
- * Las reglas por rol (cuántas sedes y de qué tipo) están en {@link PoliticaSedes}.
- * La tienda principal se copia a usuario_tienda para los módulos que trabajan por tienda.
+ * Sede donde trabaja cada trabajador (almacén, tienda, taller o despacho). Cada trabajador tiene una sola,
+ * que se guarda como principal en usuario_sede. Las reglas por rol están en {@link PoliticaSedes}.
+ * Si la sede es una tienda y el rol trabaja por tienda, se copia a usuario_tienda para los módulos de venta.
  */
 @Service
 public class SedesTrabajador {
@@ -30,45 +30,39 @@ public class SedesTrabajador {
     }
 
     /**
-     * Reemplaza las sedes del trabajador. Si no se indica la principal, se toma la primera.
-     * Debe llamarse dentro de una transacción (el controlador ya la abre).
+     * Reemplaza la sede del trabajador. Se recibe como lista por compatibilidad con clientes anteriores,
+     * pero la política admite una sola. {@code principalId}, si llega, debe ser esa misma sede.
      */
     @Transactional
     public List<Sede> guardar(long usuarioId, List<Long> sedes, Long principalId, String rol, String actor) {
         var ids = new LinkedHashSet<Long>(sedes == null ? List.of() : sedes);
         ids.remove(null);
-        if (ids.size() > PoliticaSedes.MAXIMO_SEDES) throw invalido("Un trabajador puede tener hasta "
-            + PoliticaSedes.MAXIMO_SEDES + " sedes");
         var tipos = new java.util.ArrayList<String>();
         for (Long id : ids) {
             String tipo = jdbc.query("SELECT tipo FROM ubicacion WHERE id_ubicacion=? AND activo",
                 rs -> rs.next() ? rs.getString(1) : null, id);
-            if (tipo == null) throw invalido("Una de las sedes elegidas no existe o está inactiva");
+            if (tipo == null) throw invalido("La sede elegida no existe o está inactiva");
             tipos.add(tipo);
         }
         String error = PoliticaSedes.validar(rol, tipos);
         if (error != null) throw invalido(error);
+
+        jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=?", usuarioId);
         if (ids.isEmpty()) {
-            jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=?", usuarioId);
             jdbc.update("DELETE FROM usuario_tienda WHERE id_usuario=?", usuarioId);
             return List.of();
         }
-        long principal = principalId != null ? principalId : ids.iterator().next();
-        if (!ids.contains(principal)) throw invalido("La sede principal debe ser una de sus sedes");
-        boolean soloTiendas = PoliticaSedes.requiereTienda(rol);
+        long sede = ids.iterator().next();
+        if (principalId != null && principalId != sede) throw invalido("La sede principal debe ser su sede");
+        jdbc.update("INSERT INTO usuario_sede(id_usuario,id_ubicacion,principal,id_asignador) " +
+            "VALUES (?,?,true,(SELECT id_usuario FROM usuario WHERE nombre_usuario=?))", usuarioId, sede, actor);
 
-        jdbc.update("DELETE FROM usuario_sede WHERE id_usuario=?", usuarioId);
-        for (Long id : ids)
-            jdbc.update("INSERT INTO usuario_sede(id_usuario,id_ubicacion,principal,id_asignador) " +
-                "VALUES (?,?,?,(SELECT id_usuario FROM usuario WHERE nombre_usuario=?))",
-                usuarioId, id, id == principal, actor);
-
-        // Tienda principal para los módulos por tienda (usuario_tienda, V26).
-        if (soloTiendas)
+        // Tienda de venta para los módulos que trabajan por tienda (usuario_tienda, V26).
+        if (PoliticaSedes.requiereTienda(rol))
             jdbc.update("INSERT INTO usuario_tienda(id_usuario,id_tienda,id_asignador) " +
                 "SELECT ?,?,id_usuario FROM usuario WHERE nombre_usuario=? " +
                 "ON CONFLICT(id_usuario) DO UPDATE SET id_tienda=EXCLUDED.id_tienda," +
-                "id_asignador=EXCLUDED.id_asignador,asignada_en=CURRENT_TIMESTAMP", usuarioId, principal, actor);
+                "id_asignador=EXCLUDED.id_asignador,asignada_en=CURRENT_TIMESTAMP", usuarioId, sede, actor);
         else
             jdbc.update("DELETE FROM usuario_tienda WHERE id_usuario=?", usuarioId);
         return listar(usuarioId);

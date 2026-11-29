@@ -116,9 +116,9 @@ public class RecuperacionAcceso {
         var invalido = new ResponseStatusException(HttpStatus.BAD_REQUEST, "El código no es válido o ya venció. Solicita uno nuevo.");
         if (dato.isEmpty() || !limpio.matches("[0-9]{6}")) throw invalido;
 
-        var cuenta = jdbc.query("SELECT id_usuario, correo, nombre_completo FROM usuario WHERE estado='ACTIVO' " +
+        var cuenta = jdbc.query("SELECT id_usuario, correo, nombre_completo, nombre_usuario FROM usuario WHERE estado='ACTIVO' " +
             "AND (nombre_usuario=? OR lower(correo)=?)",
-            rs -> rs.next() ? new Object[]{rs.getLong(1), rs.getString(2), rs.getString(3)} : null, dato, dato);
+            rs -> rs.next() ? new Object[]{rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)} : null, dato, dato);
         if (cuenta == null) throw invalido;
         long id = (Long) cuenta[0];
         var vigente = jdbc.query("SELECT id_codigo, codigo_hash FROM codigo_recuperacion WHERE id_usuario=? AND usado_en IS NULL " +
@@ -130,11 +130,15 @@ public class RecuperacionAcceso {
         jdbc.update("UPDATE codigo_recuperacion SET intentos=intentos+1 WHERE id_codigo=?", idCodigo);
         if (!MessageDigest.isEqual(hash(id, limpio).getBytes(StandardCharsets.UTF_8),
             ((String) vigente[1]).getBytes(StandardCharsets.UTF_8))) throw invalido;
+        // Misma política que en Mi perfil y Trabajadores: sin el nombre ni el usuario. Se revisa con el código ya
+        // válido para no revelar datos de la cuenta; el código sigue vigente para reintentar.
+        if (PoliticaClave.contieneDatoPersonal(claveNueva, (String) cuenta[3], (String) cuenta[2]))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, PoliticaClave.MENSAJE_PERSONAL);
 
         jdbc.update("UPDATE codigo_recuperacion SET usado_en=? WHERE id_usuario=? AND usado_en IS NULL",
             Timestamp.from(reloj.instant()), id);
-        jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=false, sesion_version=sesion_version+1, " +
-            "actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(claveNueva), id);
+        jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=false, clave_temporal_vence=NULL, " +
+            "sesion_version=sesion_version+1, actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(claveNueva), id);
         bitacora(id, "recuperacion-correo");
         correo.enviar((String) cuenta[1], "Tu contraseña de Indumotos fue cambiada",
             "Hola " + (String) cuenta[2] + ":\n\nLa contraseña de tu cuenta del sistema de Indumotos se cambió con un código " +

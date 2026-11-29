@@ -84,4 +84,12 @@ public final class PoliticaClave {
     public static boolean esCuentaCompartida(String rolCodigo) {
         return "PANTALLA".equals(PoliticaPermisos.modoSesion(rolCodigo));
     }
+
+    /**
+     * Si la cuenta tiene pendiente reemplazar su contraseña. Una cuenta compartida nunca lo tiene, aunque un dato
+     * anterior lo marque (o haya cambiado de rol): se le exigiría algo que no puede hacer.
+     */
+    public static boolean cambioPendiente(boolean debeCambiarClave, String rolCodigo) {
+        return debeCambiarClave && !esCuentaCompartida(rolCodigo);
+    }
 }

@@ -1,7 +1,8 @@
 package pe.indumotos.application.trabajadores;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -29,26 +30,30 @@ class SedesTrabajadorTest {
     }
 
     @Test
-    void unTrabajadorQueNoEsAdministradorNecesitaAlMenosUnaSede() {
+    void unTrabajadorQueNoEsAdministradorNecesitaSuSede() {
         var e = assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(), null, "ALMACEN", "admin"));
-        assertTrue(e.getReason().contains("al menos una sede"));
+        assertEquals("Elige la sede donde trabaja", e.getReason());
     }
 
     @Test
     void administracionPuedeQuedarSinSede() {
         assertTrue(sedes.guardar(1, List.of(), null, "ADMIN", "admin").isEmpty());
+        verify(jdbc).update(contains("DELETE FROM usuario_sede"), eq(1L));
     }
 
     @Test
-    void laPrincipalDebeSerUnaDeSusSedes() {
-        assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L, 2L), 9L, "ALMACEN", "admin"));
-    }
-
-    @Test
-    void comercialSoloPuedeTenerTiendas() {
-        tipos("TIENDA", "ALMACEN");
+    void noAdmiteDosSedes() {
+        tipos("TIENDA", "TIENDA");
         var e = assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L, 2L), 1L, "COMERCIAL", "admin"));
-        assertTrue(e.getReason().contains("solo pueden tener tiendas"));
+        assertEquals("Cada trabajador trabaja en una sola sede", e.getReason());
+        verify(jdbc, never()).update(contains("DELETE FROM usuario_sede"), anyLong());
+    }
+
+    @Test
+    void comercialSoloPuedeTenerUnaTienda() {
+        tipos("ALMACEN", null);
+        var e = assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L), null, "COMERCIAL", "admin"));
+        assertEquals("Este rol solo puede trabajar en una tienda", e.getReason());
     }
 
     @Test
@@ -58,18 +63,23 @@ class SedesTrabajadorTest {
     }
 
     @Test
-    void comercialConDosTiendasGuardaAmbasYLaPrincipalComoTienda() {
-        tipos("TIENDA", "TIENDA");
-        sedes.guardar(5, List.of(1L, 2L), 2L, "COMERCIAL", "admin");
-        verify(jdbc).update(contains("INSERT INTO usuario_sede"), eq(5L), eq(1L), eq(false), eq("admin"));
-        verify(jdbc).update(contains("INSERT INTO usuario_sede"), eq(5L), eq(2L), eq(true), eq("admin"));
+    void laPrincipalDebeSerSuSede() {
+        tipos("ALMACEN", null);
+        assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L), 9L, "ALMACEN", "admin"));
+    }
+
+    @Test
+    void comercialGuardaSuTiendaComoTiendaDeVenta() {
+        tipos(null, "TIENDA");
+        sedes.guardar(5, List.of(2L), null, "COMERCIAL", "admin");
+        verify(jdbc).update(contains("INSERT INTO usuario_sede"), eq(5L), eq(2L), eq("admin"));
         verify(jdbc).update(contains("INSERT INTO usuario_tienda"), eq(5L), eq(2L), eq("admin"));
     }
 
     @Test
-    void almacenConVariasSedesNoUsaTiendaPrincipal() {
-        tipos("ALMACEN", "TIENDA");
-        sedes.guardar(7, List.of(1L, 2L), null, "ALMACEN", "admin");
+    void almacenNoUsaTiendaDeVenta() {
+        tipos("ALMACEN", null);
+        sedes.guardar(7, List.of(1L), null, "ALMACEN", "admin");
         verify(jdbc).update(contains("DELETE FROM usuario_tienda"), eq(7L));
         verify(jdbc, never()).update(contains("INSERT INTO usuario_tienda"), anyLong(), anyLong(), anyString());
     }

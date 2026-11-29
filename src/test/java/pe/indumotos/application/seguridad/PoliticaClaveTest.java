@@ -51,4 +51,11 @@ class PoliticaClaveTest {
         assertTrue(PoliticaClave.vencida(java.time.OffsetDateTime.now().minusMinutes(1)));
         assertFalse(PoliticaClave.vencida(null)); // sin fecha (recuperación de emergencia) no vence
     }
+
+    @Test
+    void unaCuentaCompartidaNuncaTieneCambioPendiente() {
+        assertTrue(PoliticaClave.cambioPendiente(true, "COMERCIAL"));
+        assertFalse(PoliticaClave.cambioPendiente(false, "COMERCIAL"));
+        assertFalse(PoliticaClave.cambioPendiente(true, "VITRINA")); // dato anterior a la regla o cambio de rol
+    }
 }

@@ -6,11 +6,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.inventario.PreparacionMotos;
 
 @Service
 public class GestionarSeguimiento {
     private final SeguimientoRepository repository;
-    public GestionarSeguimiento(SeguimientoRepository repository) { this.repository = repository; }
+    private final PreparacionMotos preparacion;
+
+    public GestionarSeguimiento(SeguimientoRepository repository, PreparacionMotos preparacion) {
+        this.repository = repository;
+        this.preparacion = preparacion;
+    }
 
     public List<SeguimientoRepository.Evento> historial(long id) {
         if (id < 1 || !repository.existeSolicitud(id))
@@ -39,6 +45,10 @@ public class GestionarSeguimiento {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Asigna todas las motocicletas solicitadas antes de confirmar");
         if ("RECHAZADA".equals(estado))
             repository.liberarUnidades(id, motivo.trim(), usuario);
+        // Atender una solicitud de ensamblaje confirma que sus motos quedaron armadas (dato único de la moto).
+        if ("ATENDIDA".equals(estado))
+            preparacion.registrarVarias(repository.unidadesAsignadas(id), PreparacionMotos.ARMADA,
+                "Solicitud de ensamblaje #" + id + " atendida", usuario);
         return repository.agregar(id, estado, motivo == null || motivo.isBlank() ? null : motivo.trim(), usuario);
     }
 }

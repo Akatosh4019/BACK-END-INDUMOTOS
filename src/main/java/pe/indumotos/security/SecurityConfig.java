@@ -242,8 +242,10 @@ public class SecurityConfig {
         }
         var autoridades = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>(user.getAuthorities());
         // Contraseña temporal pendiente: ClaveTemporalFilter solo deja pasar lo necesario para reemplazarla.
-        Boolean clavePendiente = jdbc.queryForObject("SELECT debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
-            Boolean.class, jwt.getSubject());
+        Boolean clavePendiente = jdbc.query("SELECT u.debe_cambiar_clave, r.codigo FROM usuario u " +
+            "JOIN rol r ON r.id_rol=u.id_rol WHERE u.nombre_usuario=?",
+            rs -> rs.next() && pe.indumotos.application.seguridad.PoliticaClave.cambioPendiente(rs.getBoolean(1), rs.getString(2)),
+            jwt.getSubject());
         if (Boolean.TRUE.equals(clavePendiente))
             autoridades.add(new org.springframework.security.core.authority.SimpleGrantedAuthority(ClaveTemporalFilter.AUTORIDAD));
         return new JwtAuthenticationToken(jwt, autoridades, user.getUsername());

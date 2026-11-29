@@ -62,14 +62,15 @@ public class UsuarioController {
     public record UsuarioCreado(Long id, String nombreCompleto, String nombreUsuario, String rolCodigo) {}
     public record UsuarioListado(Long id, String nombreCompleto, String nombreUsuario,
         String rolCodigo, String estado, Long tiendaId, String tiendaNombre, String documento,
-        String sedePrincipal, int sedes) {}
+        String sedePrincipal, int sedes, String revisarSedes) {}
     public record PaginaUsuarios(List<UsuarioListado> items, int pagina, int tamano, long totalElementos) {}
     /**
      * Rol que se puede elegir al crear una cuenta (roles activos de Roles y permisos), con sus reglas de sede
-     * tomadas de {@link PoliticaSedes}: si trabaja por tienda y cuántas sedes puede tener.
+     * tomadas de {@link PoliticaSedes}: si trabaja por tienda, si la sede es obligatoria, de qué tipos
+     * puede ser y si ve todas las sedes.
      */
     public record RolAsignable(String codigo, String nombre, String descripcion, boolean requiereTienda,
-        int minimoSedes, int maximoSedes) {}
+        int minimoSedes, int maximoSedes, List<String> tiposSede, boolean alcanceGlobal) {}
 
     static boolean requiereTienda(String rolCodigo) {
         return rolCodigo != null && PoliticaSedes.requiereTienda(rolCodigo);
@@ -83,7 +84,8 @@ public class UsuarioController {
             (rs, n) -> {
                 var regla = PoliticaSedes.regla(rs.getString(1));
                 return new RolAsignable(rs.getString(1), rs.getString(2), rs.getString(3),
-                    requiereTienda(rs.getString(1)), regla.minimo(), regla.maximo());
+                    requiereTienda(rs.getString(1)), regla.minimo(), regla.maximo(),
+                    PoliticaSedes.tipos(rs.getString(1)), regla.alcanceGlobal());
             });
     }
 
@@ -119,14 +121,21 @@ public class UsuarioController {
         Long total = jdbc.queryForObject("SELECT count(*)" + condiciones, Long.class, parametros);
         List<UsuarioListado> cuentas = jdbc.query(
             "SELECT u.id_usuario,u.nombre_completo,u.nombre_usuario,r.codigo,u.estado,ut.id_tienda,ti.nombre,u.documento," +
-            "up.nombre,(SELECT count(*) FROM usuario_sede x WHERE x.id_usuario=u.id_usuario)"
+            "up.nombre,(SELECT count(*) FROM usuario_sede x WHERE x.id_usuario=u.id_usuario)," +
+            "(SELECT string_agg(xu.tipo, ',') FROM usuario_sede x JOIN ubicacion xu ON xu.id_ubicacion=x.id_ubicacion " +
+            "WHERE x.id_usuario=u.id_usuario AND xu.activo)"
                 + condiciones + " ORDER BY u.nombre_usuario,u.id_usuario LIMIT ? OFFSET ?",
             (rs, row) -> new UsuarioListado(rs.getLong(1), rs.getString(2), rs.getString(3),
                 rs.getString(4), rs.getString(5),rs.getObject(6,Long.class),rs.getString(7),rs.getString(8),
-                rs.getString(9), rs.getInt(10)),
+                rs.getString(9), rs.getInt(10), revisarSedes(rs.getString(4), rs.getString(11))),
             filtro, filtro, filtro, filtro, filtro, filtroRol, filtroRol, filtroEstado, filtroEstado, sede, sede,
             tamano, (long) pagina * tamano);
         return new PaginaUsuarios(cuentas, pagina, tamano, total == null ? 0 : total);
+    }
+
+    /** Motivo por el que la sede no cumple la regla del rol (cuentas anteriores a la regla), o null. */
+    static String revisarSedes(String rol, String tipos) {
+        return PoliticaSedes.validar(rol, tipos == null || tipos.isBlank() ? List.of() : List.of(tipos.split(",")));
     }
 
     @PostMapping
@@ -142,7 +151,7 @@ public class UsuarioController {
             : request.tiendaId() != null ? List.of(request.tiendaId()) : List.of();
         if (sedesElegidas.isEmpty() && PoliticaSedes.regla(rol).minimo() > 0)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                PoliticaSedes.requiereTienda(rol) ? "Elige la tienda donde trabajará" : "Elige al menos una sede donde trabaja");
+                PoliticaSedes.requiereTienda(rol) ? "Elige la tienda donde trabajará" : "Elige la sede donde trabaja");
         String username = request.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         var documento = DatosTrabajador.documento(request.tipoDocumento(), request.documento());
         String correo = DatosTrabajador.correo(request.correo());

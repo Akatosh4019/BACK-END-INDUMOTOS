@@ -110,8 +110,7 @@ public class RecuperacionAcceso {
     /** Usa el código recibido por correo para crear una contraseña nueva. */
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public void confirmar(String usuarioOCorreo, String codigo, String claveNueva) {
-        if (claveNueva == null || claveNueva.length() < 12 || claveNueva.length() > 100)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña nueva debe tener entre 12 y 100 caracteres.");
+        PoliticaClave.validar(claveNueva);
         String dato = usuarioOCorreo == null ? "" : usuarioOCorreo.trim().toLowerCase(Locale.ROOT);
         String limpio = codigo == null ? "" : codigo.replaceAll("\\s", "");
         var invalido = new ResponseStatusException(HttpStatus.BAD_REQUEST, "El código no es válido o ya venció. Solicita uno nuevo.");
@@ -169,8 +168,12 @@ public class RecuperacionAcceso {
             resultado = new Aprobacion("CORREO", Correo.enmascarar(email), null);
         } else {
             String temporal = claveTemporal();
-            jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=true, sesion_version=sesion_version+1, " +
-                "actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(temporal), idUsuario);
+            // La cuenta compartida de Vitrina no tiene dueño que pueda reemplazarla: no se obliga a cambiarla.
+            String rol = jdbc.query("SELECT r.codigo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol WHERE u.id_usuario=?",
+                rs -> rs.next() ? rs.getString(1) : null, idUsuario);
+            jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=?, sesion_version=sesion_version+1, " +
+                "actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(temporal),
+                !PoliticaClave.esCuentaCompartida(rol), idUsuario);
             bitacora(idUsuario, actor);
             resultado = new Aprobacion("TEMPORAL", null, temporal);
         }

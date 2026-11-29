@@ -9,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.seguridad.PoliticaClave;
 
 @Service
 public class PerfilService {
@@ -46,10 +47,7 @@ public class PerfilService {
      */
     @Transactional
     public Perfil cambiarUsuario(String actor, String nuevoNombre, String claveActual) {
-        String rol = jdbc.query("SELECT r.codigo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol " +
-            "WHERE u.nombre_usuario=? AND u.estado='ACTIVO'", rs -> rs.next() ? rs.getString(1) : null, actor);
-        if (rol == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta no disponible");
-        if (!"ADMIN".equals(rol))
+        if (!"ADMIN".equals(rolDe(actor)))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Solo Administración puede cambiar el nombre de usuario. Solicítalo si lo necesitas.");
         Cuenta cuenta = verificarClave(actor, claveActual);
@@ -68,6 +66,19 @@ public class PerfilService {
         return consultar(nombre);
     }
 
+    /** Rol de la cuenta activa que hace la petición (404 si ya no está disponible). */
+    String rolDe(String actor) {
+        String rol = jdbc.query("SELECT r.codigo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol " +
+            "WHERE u.nombre_usuario=? AND u.estado='ACTIVO'", rs -> rs.next() ? rs.getString(1) : null, actor);
+        if (rol == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta no disponible");
+        return rol;
+    }
+
+    /** Las acciones de seguridad personales (contraseña, sesiones) no aplican a la cuenta compartida de Vitrina. */
+    public boolean esCuentaCompartida(String actor) {
+        return PoliticaClave.esCuentaCompartida(rolDe(actor));
+    }
+
     @Transactional
     public void confirmarClaveActual(String actor, String claveActual) {
         verificarClave(actor, claveActual);
@@ -75,9 +86,12 @@ public class PerfilService {
 
     @Transactional
     public void cambiarClave(String actor, String claveActual, String claveNueva) {
+        // La cuenta compartida de Vitrina no tiene dueño: si cualquiera la cambiara, dejaría fuera a toda la tienda.
+        if (PoliticaClave.esCuentaCompartida(rolDe(actor)))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "La contraseña de una cuenta compartida la cambia Administración desde Trabajadores");
         Cuenta cuenta = verificarClave(actor, claveActual);
-        if (claveNueva == null || claveNueva.length() < 12 || claveNueva.length() > 100)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña nueva debe tener entre 12 y 100 caracteres");
+        PoliticaClave.validar(claveNueva);
         if (encoder.matches(claveNueva, cuenta.claveHash()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña nueva debe ser diferente");
         jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=false, actualizado_en=CURRENT_TIMESTAMP, " +
@@ -99,16 +113,8 @@ public class PerfilService {
         return consultar(actor);
     }
 
-    /** Celular peruano: 9 dígitos que empiezan con 9, con o sin +51. Vacío quita el teléfono. */
-    static String celularPeruano(String telefono) {
-        String digitos = telefono == null ? "" : telefono.replaceAll("[\\s-]", "");
-        if (digitos.isEmpty()) return null;
-        if (digitos.startsWith("+51")) digitos = digitos.substring(3);
-        else if (digitos.startsWith("51") && digitos.length() == 11) digitos = digitos.substring(2);
-        if (!digitos.matches("9\\d{8}"))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escribe un celular de 9 dígitos que empiece con 9");
-        return digitos.substring(0, 3) + " " + digitos.substring(3, 6) + " " + digitos.substring(6);
-    }
+    /** Misma regla que Trabajadores (DatosTrabajador.telefono): celular peruano, vacío quita el teléfono. */
+    static String celularPeruano(String telefono) { return DatosTrabajador.telefono(telefono); }
 
     private Cuenta verificarClave(String actor, String claveActual) {
         if (claveActual == null || claveActual.isBlank())

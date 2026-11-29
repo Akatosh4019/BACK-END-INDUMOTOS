@@ -1,5 +1,6 @@
 package pe.indumotos.presentation.trabajadores;
 
+import pe.indumotos.application.seguridad.PoliticaClave;
 import java.net.URI;
 import java.util.Locale;
 import java.util.List;
@@ -57,7 +58,7 @@ public class UsuarioController {
         }
     }
     /** Contraseña temporal que Administración entrega al trabajador; deberá cambiarla al ingresar. */
-    public record RestablecerClave(@NotBlank @Size(min=12, max=100) String clave) {}
+    public record RestablecerClave(@NotBlank String clave) {} // largo y composición: PoliticaClave
     public record UsuarioCreado(Long id, String nombreCompleto, String nombreUsuario, String rolCodigo) {}
     public record UsuarioListado(Long id, String nombreCompleto, String nombreUsuario,
         String rolCodigo, String estado, Long tiendaId, String tiendaNombre, String documento,
@@ -145,15 +146,17 @@ public class UsuarioController {
         String username = request.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         var documento = DatosTrabajador.documento(request.tipoDocumento(), request.documento());
         String correo = DatosTrabajador.correo(request.correo());
+        PoliticaClave.validar(request.clave());
         jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor.getName());
-        // La contraseña inicial la conoce Administración: el trabajador deberá cambiarla al ingresar.
+        // La contraseña inicial la conoce Administración: el trabajador deberá cambiarla al ingresar
+        // (salvo la cuenta compartida de Vitrina, cuya contraseña gestiona Administración).
         Long id = jdbc.queryForObject("INSERT INTO usuario (id_rol, nombre_completo, nombre_usuario, clave_hash, " +
             "tipo_documento, documento, telefono, correo, id_creador, debe_cambiar_clave) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT id_usuario FROM usuario WHERE nombre_usuario=?), true) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT id_usuario FROM usuario WHERE nombre_usuario=?), ?) " +
             "RETURNING id_usuario", Long.class, rolId,
             request.nombreCompleto().trim(), username, encoder.encode(request.clave()),
             documento.tipo(), documento.numero(), DatosTrabajador.telefono(request.telefono()), correo,
-            actor.getName());
+            actor.getName(), !PoliticaClave.esCuentaCompartida(rol));
         sedes.guardar(id, sedesElegidas, request.sedePrincipalId(), rol, actor.getName());
         return ResponseEntity.created(URI.create("/api/v1/usuarios/" + id))
             .body(new UsuarioCreado(id, request.nombreCompleto().trim(), username, rol));
@@ -167,15 +170,16 @@ public class UsuarioController {
     @Transactional
     public ResponseEntity<Void> restablecerClave(@org.springframework.web.bind.annotation.PathVariable long id,
         @Valid @RequestBody RestablecerClave request, org.springframework.security.core.Authentication actor) {
-        String cuenta = jdbc.query("SELECT nombre_usuario FROM usuario WHERE id_usuario=? FOR UPDATE",
-            rs -> rs.next() ? rs.getString(1) : null, id);
+        String[] cuenta = jdbc.query("SELECT u.nombre_usuario, r.codigo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol " +
+            "WHERE u.id_usuario=? FOR UPDATE OF u", rs -> rs.next() ? new String[] {rs.getString(1), rs.getString(2)} : null, id);
         if (cuenta == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Trabajador no encontrado");
-        if (cuenta.equals(actor.getName()))
+        if (cuenta[0].equals(actor.getName()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cambia tu propia contraseña desde Mi perfil");
-        if (!pe.indumotos.application.trabajadores.ComposicionClave.cumple(request.clave()))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, pe.indumotos.application.trabajadores.ComposicionClave.MENSAJE);
-        jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=true, sesion_version=sesion_version+1, " +
-            "actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(request.clave()), id);
+        PoliticaClave.validar(request.clave());
+        // Una cuenta compartida (Vitrina) no tiene dueño que pueda cambiarla: la contraseña asignada queda como definitiva.
+        jdbc.update("UPDATE usuario SET clave_hash=?, debe_cambiar_clave=?, sesion_version=sesion_version+1, " +
+            "actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?", encoder.encode(request.clave()),
+            !PoliticaClave.esCuentaCompartida(cuenta[1]), id);
         jdbc.update("INSERT INTO bitacora_cambio(entidad, entidad_id, accion, actor) VALUES ('usuario', ?, 'CLAVE', ?)",
             id, actor.getName());
         return ResponseEntity.noContent().build();

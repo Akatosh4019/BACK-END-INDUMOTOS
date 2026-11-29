@@ -49,4 +49,15 @@ class PerfilServiceTest {
         verify(jdbc, never()).update(contains("UPDATE usuario"), any(Object[].class));
         verifyNoInteractions(encoder);
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void laCuentaCompartidaDeVitrinaNoCambiaSuPropiaClave() {
+        when(jdbc.query(contains("r.codigo"), any(ResultSetExtractor.class), eq("vitrina.puruchuco"))).thenReturn("VITRINA");
+        var error = assertThrows(ResponseStatusException.class,
+            () -> servicio.cambiarClave("vitrina.puruchuco", "Actual-2026!x", "Nueva-Clave-2026"));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verify(jdbc, never()).update(contains("clave_hash"), any(), any());
+        assertTrue(servicio.esCuentaCompartida("vitrina.puruchuco"));
+    }
 }

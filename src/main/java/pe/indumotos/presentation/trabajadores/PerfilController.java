@@ -1,12 +1,16 @@
 package pe.indumotos.presentation.trabajadores;
 
+import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,19 +21,24 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.application.trabajadores.PerfilService;
+import pe.indumotos.infrastructure.seguridad.SesionRenovableRepository;
 
 @RestController
 @RequestMapping("/api/v1/auth/perfil")
 public class PerfilController {
     private final PerfilService perfiles;
+    private final SesionRenovableRepository sesiones;
 
-    public PerfilController(PerfilService perfiles) { this.perfiles = perfiles; }
+    public PerfilController(PerfilService perfiles, SesionRenovableRepository sesiones) {
+        this.perfiles = perfiles;
+        this.sesiones = sesiones;
+    }
 
     public record CambiarUsuario(@NotBlank @Size(min = 3, max = 80)
         @Pattern(regexp = "[A-Za-z0-9._-]+") String nombreUsuario,
         @NotBlank String claveActual) {}
-    public record CambiarClave(@NotBlank String claveActual,
-        @NotBlank @Size(min = 12, max = 100) String claveNueva) {}
+    /** El largo y la composición los valida PoliticaClave, con un mensaje claro. */
+    public record CambiarClave(@NotBlank String claveActual, @NotBlank String claveNueva) {}
     /** Ya no exige la contraseña; si un cliente anterior la envía, se ignora. */
     public record CambiarTelefono(@Size(max = 30) String telefono) {}
     public record ConfirmarClave(@NotBlank String claveActual) {}
@@ -57,6 +66,17 @@ public class PerfilController {
         Authentication actor) {
         perfiles.cambiarClave(actor.getName(), cambio.claveActual(), cambio.claveNueva());
         return ResponseEntity.noContent().build();
+    }
+
+    /** Cierra la cuenta en los demás dispositivos y deja abierta la sesión actual. */
+    @PostMapping("/cerrar-otras-sesiones")
+    public Map<String, Integer> cerrarOtrasSesiones(JwtAuthenticationToken actor) {
+        if (perfiles.esCuentaCompartida(actor.getName()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Las sesiones de una cuenta compartida las gestiona Administración");
+        String sid = actor.getToken().getClaimAsString("sid");
+        int cerradas = sesiones.revocarOtras(actor.getName(), sid == null ? null : UUID.fromString(sid), Instant.now());
+        return Map.of("cerradas", cerradas);
     }
 
     @PutMapping("/telefono")

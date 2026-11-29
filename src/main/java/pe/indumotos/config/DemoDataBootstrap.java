@@ -9,6 +9,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.sql.PreparedStatement;
@@ -21,10 +22,15 @@ import java.io.IOException;
 public class DemoDataBootstrap implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final String adminUsername;
+    private final PasswordEncoder encoder;
+    private final String claveCuentasDemo;
 
-    public DemoDataBootstrap(JdbcTemplate jdbc, @Value("${ADMIN_USERNAME}") String adminUsername) {
+    public DemoDataBootstrap(JdbcTemplate jdbc, @Value("${ADMIN_USERNAME}") String adminUsername,
+                             PasswordEncoder encoder, @Value("${DEMO_USUARIOS_CLAVE:}") String claveCuentasDemo) {
         this.jdbc = jdbc;
         this.adminUsername = adminUsername;
+        this.encoder = encoder;
+        this.claveCuentasDemo = claveCuentasDemo;
     }
 
     @Override
@@ -42,7 +48,42 @@ public class DemoDataBootstrap implements ApplicationRunner {
         });
         cargarFoto("GUIA-DEMO-001", 1, "GUIA-DEMO-001.png");
         cargarFoto("GUIA-DEMO-002", 1, "GUIA-DEMO-002.png");
+        cargarCuentasPorRol();
     }
+
+    /**
+     * Una cuenta ficticia por rol para probar el sistema con cada perfil. Solo se crea si
+     * DEMO_USUARIOS_CLAVE está definida en .env (mínimo 12 caracteres); la contraseña nunca
+     * se escribe en el código y se guarda cifrada. Si la cuenta ya existe, no se modifica.
+     */
+    private void cargarCuentasPorRol() {
+        if (claveCuentasDemo == null || claveCuentasDemo.isBlank()) return;
+        if (claveCuentasDemo.length() < 12)
+            throw new IllegalStateException("DEMO_USUARIOS_CLAVE debe tener al menos 12 caracteres");
+        String hash = encoder.encode(claveCuentasDemo);
+        for (CuentaDemo c : CUENTAS_DEMO) {
+            int creada = jdbc.update("INSERT INTO usuario (id_rol,nombre_completo,nombre_usuario,clave_hash,documento,telefono) " +
+                "SELECT r.id_rol,?,?,?,?,? FROM rol r WHERE r.codigo=? AND r.estado='ACTIVO' " +
+                "ON CONFLICT (nombre_usuario) DO NOTHING",
+                c.nombre(), c.usuario(), hash, c.documento(), c.telefono(), c.rol());
+            if (creada == 1 && c.tienda() != null)
+                jdbc.update("INSERT INTO usuario_tienda (id_usuario,id_tienda,id_asignador) " +
+                    "SELECT u.id_usuario,t.id_ubicacion,a.id_usuario FROM usuario u, ubicacion t, usuario a " +
+                    "WHERE u.nombre_usuario=? AND t.codigo=? AND t.activo AND a.nombre_usuario=? " +
+                    "ON CONFLICT (id_usuario) DO NOTHING", c.usuario(), c.tienda(), adminUsername);
+        }
+    }
+
+    private record CuentaDemo(String rol, String nombre, String usuario, String documento, String telefono, String tienda) {}
+
+    /** Datos ficticios coherentes con el trabajo de cada rol. */
+    private static final java.util.List<CuentaDemo> CUENTAS_DEMO = java.util.List.of(
+        new CuentaDemo("ALMACEN", "Carlos Mendoza Ríos", "cmendoza", "46218357", "912 345 678", null),
+        new CuentaDemo("INVENTARIOS", "Rosa Huamán Torres", "rhuaman", "47302915", "923 456 781", null),
+        new CuentaDemo("COMERCIAL", "María Ramos Quispe", "mramos", "45871236", null, "PURUCHUCO_TIENDA"),
+        new CuentaDemo("FACTURACION", "Lucía Castro Vega", "lcastro", "48029374", "934 567 812", "PURUCHUCO_TIENDA"),
+        new CuentaDemo("ENSAMBLAJE", "Jorge Flores Díaz", "jflores", "44190528", "945 678 123", null),
+        new CuentaDemo("VITRINA", "Mostrador Puruchuco", "vitrina.puruchuco", null, null, "PURUCHUCO_TIENDA"));
 
     private void cargarFoto(String numeroGuia, int orden, String nombre) {
         try (var archivo = new ClassPathResource("db/demo/guias/" + nombre).getInputStream()) {

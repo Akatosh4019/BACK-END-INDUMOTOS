@@ -135,14 +135,21 @@ public class VentasService {
             "WHERE id_motocicleta=? AND estado='PENDIENTE')",Boolean.class,motoId)))
             throw error(HttpStatus.CONFLICT,"La moto tiene una diferencia de datos en revisión");
         boolean disponible=Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM " +
-            "motocicleta_ubicacion_actual a WHERE a.id_motocicleta=? AND a.id_ubicacion=? " +
+            "motocicleta_ubicacion_actual a JOIN ubicacion origen ON origen.id_ubicacion=a.id_ubicacion " +
+            "WHERE a.id_motocicleta=? AND origen.activo AND (a.id_ubicacion=? OR origen.tipo='ALMACEN') " +
             "AND NOT EXISTS(SELECT 1 FROM venta_motocicleta v WHERE v.id_motocicleta=a.id_motocicleta) " +
             "AND NOT EXISTS(SELECT 1 FROM envio_solicitud_motocicleta e WHERE e.id_motocicleta=a.id_motocicleta AND e.recibido_en IS NULL) " +
             "AND coalesce((SELECT d.estado FROM disponibilidad_evento d WHERE d.id_motocicleta=a.id_motocicleta " +
             "ORDER BY d.id_evento DESC LIMIT 1),'HABILITADA') <> 'BLOQUEADA' " +
             "AND NOT EXISTS(SELECT 1 FROM diferencia_datos f WHERE f.id_motocicleta=a.id_motocicleta AND f.estado='PENDIENTE'))",
             Boolean.class,motoId,id));
-        if(!disponible) throw error(HttpStatus.CONFLICT,"Moto vendida, en tránsito o fuera de esta tienda");
+        if(!disponible) {
+            if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM venta_motocicleta WHERE id_motocicleta=?)",Boolean.class,motoId)))
+                throw error(HttpStatus.CONFLICT,"Esta moto ya tiene una venta registrada.");
+            if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM envio_solicitud_motocicleta WHERE id_motocicleta=? AND recibido_en IS NULL)",Boolean.class,motoId)))
+                throw error(HttpStatus.CONFLICT,"La moto está en tránsito. Confirma su recepción antes de registrar la venta.");
+            throw error(HttpStatus.CONFLICT,"La moto debe estar en un almacén activo o en la tienda autorizada, sin bloqueos.");
+        }
         try { jdbc.update("INSERT INTO venta_motocicleta(id_motocicleta,id_tienda,id_registrador,referencia_pago,referencia_comprobante,importe) " +
             "SELECT ?,?,id_usuario,?,?,? FROM usuario WHERE nombre_usuario=? AND estado='ACTIVO'",
             motoId,id,referenciaPago.trim(),referencia.trim(),importe,usuario); }

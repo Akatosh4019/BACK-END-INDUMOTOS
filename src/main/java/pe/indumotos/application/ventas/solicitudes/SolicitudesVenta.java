@@ -44,17 +44,18 @@ public class SolicitudesVenta {
     /** Unidad vista desde Ventas. {@code solicitudesActivas}: cuántos pedidos abiertos tiene (de cualquier vendedor). */
     public record Moto(long id, String marca, String modelo, String color, String chasisVista, String ubicacion,
         String preparacion, String disponibilidad, String motivo, boolean puedeSolicitar,
-        boolean solicitudPropiaActiva, int solicitudesActivas, OffsetDateTime actualizadoEn) {}
+        boolean solicitudPropiaActiva, int solicitudesActivas, boolean armadoPendiente, OffsetDateTime actualizadoEn) {}
     public record Solicitud(long id, long motocicletaId, String solicitante, String responsable, String tienda,
         String estado, boolean requiereArmado, String observacion, OffsetDateTime creadaEn,
-        OffsetDateTime actualizadaEn, Moto moto) {}
+        OffsetDateTime actualizadaEn, String vistaPor, OffsetDateTime vistaEn, Moto moto) {}
     public record Evento(String estado, String motivo, String actor, OffsetDateTime fecha) {}
 
     private record Cuenta(long id, boolean sinRestriccion) {}
     private record Cabecera(long id, long motoId, long solicitanteId, String estado) {}
-    private record Extra(String preparacion, int activas, boolean propia) {}
+    private record Extra(String preparacion, int activas, boolean propia, boolean armado) {}
     private record Fila(long id, long motoId, String solicitante, String responsable, String tienda, String estado,
-        boolean requiereArmado, String observacion, OffsetDateTime creadaEn, OffsetDateTime actualizadaEn) {}
+        boolean requiereArmado, String observacion, OffsetDateTime creadaEn, OffsetDateTime actualizadaEn,
+        String vistaPor, OffsetDateTime vistaEn) {}
     private record Filtro(String sql, List<Object> parametros) {}
 
     static final int TAMANO = 10;
@@ -192,6 +193,29 @@ public class SolicitudesVenta {
         return detalle(id, actor);
     }
 
+    /**
+     * Facturación abre la solicitud: queda registrado quién la leyó y cuándo. Si estaba pendiente pasa a "En atención";
+     * la lectura no confirma la venta ni el armado.
+     */
+    @Transactional
+    public Solicitud marcarVista(long id, String actor) {
+        if (!permisos.permitido(actor, "VENTA_ATENDER"))
+            throw error(HttpStatus.FORBIDDEN, "Solo el equipo de Facturación puede registrar la lectura.");
+        var solicitud = bloquear(id);
+        var cuenta = cuenta(actor);
+        exigirAlcance(id, cuenta, true, false);
+        int n = jdbc.update("UPDATE solicitud_venta SET vista_por=?, vista_en=CURRENT_TIMESTAMP WHERE id_solicitud=? AND vista_en IS NULL",
+            cuenta.id(), id);
+        if (n > 0) {
+            if (FlujoSolicitudVenta.PENDIENTE.equals(solicitud.estado())) {
+                jdbc.update("UPDATE solicitud_venta SET id_responsable=coalesce(id_responsable,?) WHERE id_solicitud=?", cuenta.id(), id);
+                cambiar(solicitud, FlujoSolicitudVenta.EN_ATENCION,
+                    "Solicitud abierta por Facturación; la lectura no confirma venta ni armado.", cuenta.id());
+            } else evento(id, "VISTA", "Solicitud abierta por Facturación.", cuenta.id());
+        }
+        return detalle(id, actor);
+    }
+
     /** Almacén, Ensamblaje o Inventarios registran la etapa de preparación de la unidad. */
     @Transactional
     public Solicitud preparar(long id, String etapa, String motivo, String actor) {
@@ -234,17 +258,19 @@ public class SolicitudesVenta {
             + "ORDER BY p.id_evento DESC LIMIT 1), "
             + "(SELECT count(*) FROM solicitud_venta s WHERE s.id_motocicleta=m.id_motocicleta AND s.estado IN " + ACTIVOS + "), "
             + "EXISTS(SELECT 1 FROM solicitud_venta s WHERE s.id_motocicleta=m.id_motocicleta AND s.id_solicitante=? "
-            + "AND s.estado IN " + ACTIVOS + ") "
+            + "AND s.estado IN " + ACTIVOS + "), "
+            + "EXISTS(SELECT 1 FROM pedido_armado a WHERE a.id_motocicleta=m.id_motocicleta "
+            + "AND a.estado IN ('PENDIENTE','EN_ESPERA','EN_PROCESO')) "
             + "FROM motocicleta m WHERE m.id_motocicleta IN (" + marcadores(ids.size()) + ")",
-            rs -> { extras.put(rs.getLong(1), new Extra(rs.getString(2), rs.getInt(3), rs.getBoolean(4))); },
+            rs -> { extras.put(rs.getLong(1), new Extra(rs.getString(2), rs.getInt(3), rs.getBoolean(4), rs.getBoolean(5))); },
             parametros.toArray());
         return ids.stream().map(id -> {
             // Hasta la vista SQL de estado (Fase 3), la disponibilidad se calcula con DisponibilidadService.
             var unidad = disponibilidad.consultar(id);
-            var extra = extras.getOrDefault(id, new Extra(null, 0, false));
+            var extra = extras.getOrDefault(id, new Extra(null, 0, false, false));
             return new Moto(id, unidad.marca(), unidad.modelo(), unidad.color(), ChasisVista.de(unidad.chasis()),
                 unidad.ubicacion(), extra.preparacion() == null ? "SIN_CONFIRMAR" : extra.preparacion(), unidad.estado(),
-                unidad.motivo(), unidad.puedeOfrecerse(), extra.propia(), extra.activas(), unidad.actualizadoEn());
+                unidad.motivo(), unidad.puedeOfrecerse(), extra.propia(), extra.activas(), extra.armado(), unidad.actualizadoEn());
         }).toList();
     }
 
@@ -252,19 +278,21 @@ public class SolicitudesVenta {
         if (ids.isEmpty()) return List.of();
         Map<Long, Fila> filas = new HashMap<>();
         jdbc.query("SELECT s.id_solicitud, s.id_motocicleta, u.nombre_usuario, r.nombre_usuario, t.nombre, s.estado, "
-            + "s.requiere_armado, s.observacion, s.creada_en, s.actualizada_en FROM solicitud_venta s "
+            + "s.requiere_armado, s.observacion, s.creada_en, s.actualizada_en, lector.nombre_usuario, s.vista_en FROM solicitud_venta s "
             + "JOIN usuario u ON u.id_usuario=s.id_solicitante LEFT JOIN usuario r ON r.id_usuario=s.id_responsable "
+            + "LEFT JOIN usuario lector ON lector.id_usuario=s.vista_por "
             + "LEFT JOIN ubicacion t ON t.id_ubicacion=s.id_tienda WHERE s.id_solicitud IN (" + marcadores(ids.size()) + ")",
             rs -> { filas.put(rs.getLong(1), new Fila(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4),
                 rs.getString(5), rs.getString(6), rs.getBoolean(7), rs.getString(8),
-                rs.getObject(9, OffsetDateTime.class), rs.getObject(10, OffsetDateTime.class))); },
+                rs.getObject(9, OffsetDateTime.class), rs.getObject(10, OffsetDateTime.class),
+                rs.getString(11), rs.getObject(12, OffsetDateTime.class))); },
             ids.toArray());
         var motoIds = new ArrayList<>(new LinkedHashSet<>(ids.stream().filter(filas::containsKey).map(i -> filas.get(i).motoId()).toList()));
         Map<Long, Moto> motos = new HashMap<>();
         motos(motoIds, cuenta).forEach(m -> motos.put(m.id(), m));
         return ids.stream().filter(filas::containsKey).map(filas::get).map(f -> new Solicitud(f.id(), f.motoId(), f.solicitante(),
             f.responsable(), f.tienda(), f.estado(), f.requiereArmado(), f.observacion(), f.creadaEn(), f.actualizadaEn(),
-            motos.get(f.motoId()))).toList();
+            f.vistaPor(), f.vistaEn(), motos.get(f.motoId()))).toList();
     }
 
     // ------------------------------------------------------------------ Alcance por sede

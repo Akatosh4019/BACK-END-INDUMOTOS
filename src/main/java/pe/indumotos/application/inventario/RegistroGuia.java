@@ -50,6 +50,10 @@ public class RegistroGuia {
         String[] campos = {b.marca(),b.modelo(),b.color(),b.chasisCompleto(),b.numeroMotor(),b.dua(),b.itemDua()};
         for (String campo : campos) if (campo == null || campo.isBlank() || campo.length() > 120)
             throw invalido("Completa los siete campos; máximo 120 caracteres cada uno.");
+        // El catálogo lo gestiona Administración en Modelos: un modelo desactivado no se registra aunque su color siga activo.
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalogo_modelo WHERE NOT activo " +
+            "AND lower(btrim(marca))=lower(?) AND lower(btrim(modelo))=lower(?))", Boolean.class, b.marca().trim(), b.modelo().trim())))
+            throw invalido("Este modelo está inactivo. Solicita su revisión al responsable del catálogo.");
         if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalogo_motocicleta " +
             "WHERE activo AND lower(btrim(marca))=lower(?) AND lower(btrim(modelo))=lower(?) AND lower(btrim(color))=lower(?))",
             Boolean.class,b.marca().trim(),b.modelo().trim(),b.color().trim())))

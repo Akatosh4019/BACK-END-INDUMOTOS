@@ -33,6 +33,18 @@ public class SolicitudVentaController {
     public record Preparacion(String estado, String motivo) {}
     public record Venta(Long tiendaId, String referenciaPago, String comprobante, BigDecimal importe) {}
 
+    /** Detalle de una moto (por ejemplo, al abrir la venta desde Inventario). */
+    @GetMapping("/motos/{id}")
+    public SolicitudesVenta.Moto moto(@PathVariable long id, Authentication actor) {
+        return servicio.moto(id, actor.getName());
+    }
+
+    /** Facturación registra que abrió la solicitud. */
+    @PostMapping("/solicitudes/{id}/vista")
+    public SolicitudesVenta.Solicitud vista(@PathVariable long id, Authentication actor) {
+        return servicio.marcarVista(id, actor.getName());
+    }
+
     @GetMapping("/opciones")
     public List<SolicitudesVenta.Opcion> opciones() { return servicio.opciones(); }
 

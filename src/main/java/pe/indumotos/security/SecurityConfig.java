@@ -75,6 +75,16 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/perfil").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/auth/perfil/clave", "/api/v1/auth/perfil/telefono").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/perfil/cerrar-otras-sesiones").authenticated()
+                // Pedidos de ensamblaje: EnsamblajeService revisa el rol (Facturación/Administración coordinan; Almacén y Ensamblaje avanzan los suyos).
+                .requestMatchers("/api/v1/ensamblaje", "/api/v1/ensamblaje/**").authenticated()
+                // Registro de ventas (datos del cliente, comprobante y entrega): solo Facturación y Administración.
+                .requestMatchers(HttpMethod.GET, "/api/v1/comercial/ventas").access(exigeTodos("VENTAS_REGISTRAR", "TIENDA_CONSULTAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/comercial/ventas").access(exigeTodos("VENTAS_REGISTRAR", "TIENDA_CONSULTAR"))
+                .requestMatchers(HttpMethod.PUT, "/api/v1/comercial/ventas/*").access(exigeTodos("VENTAS_REGISTRAR", "TIENDA_CONSULTAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/comercial/motos/*").access(exige("COMERCIAL_BUSCAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/vista").access(exige("VENTA_ATENDER"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/referencias-motocicletas")
+                    .access(exigeAlguno("CATALOGO_GESTIONAR", "FICHAS_REGISTRAR", "FICHAS_EDITAR", "INVENTARIO_CONSULTAR", "COMERCIAL_BUSCAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/comercial/opciones", "/api/v1/comercial/motos").access(exige("COMERCIAL_BUSCAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes").access(exige("VENTA_SOLICITAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/comercial/solicitudes/*/cancelacion").access(exige("VENTA_SOLICITAR"))

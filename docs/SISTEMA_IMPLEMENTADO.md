@@ -91,9 +91,9 @@ Estas historias no pertenecen al Sprint 3 oficial (HU-10 a HU-13); estaban en el
 
 #### Mejoras de la revisión del 23/11 (aporte de Luciana Gutiérrez)
 
-Atienden las observaciones de la revisión con el equipo. Flyway **V34** agrega columnas y tablas nuevas sin borrar datos.
+Atienden las observaciones de la revisión con el equipo. Flyway **V40** (antes V34, renumerada al integrar la rama de Roberto) agrega columnas y tablas nuevas sin borrar datos.
 
-- **Sesión de una hora.** El token dura 3600 segundos (antes 900). Se puede cambiar con `INDUMOTOS_SESION_SEGUNDOS` (entre 300 y 43200).
+- **Sesión.** Se descartó la sesión de una hora: se usa la renovación automática de Roberto (token de 15 minutos con cookie renovable).
 - **Catálogo activo/inactivo.** `catalogo_motocicleta.activo`; `PUT /api/v1/catalogo-motocicletas/{id}/estado` con `{activo}` (requiere `CATALOGO_GESTIONAR`). Una combinación inactiva deja de ofrecerse y de aceptarse en nuevas solicitudes; las motos ya registradas y el registro de guías no cambian.
 - **Ubicaciones.** `GET /api/v1/ubicaciones?todas=true` incluye las inactivas; `PUT /api/v1/ubicaciones/{id}` edita nombre, tipo y referencia; `PUT /api/v1/ubicaciones/{id}/estado` activa o desactiva (ambas con `PERMISOS_ASIGNAR`). El código no cambia. No se desactiva una sede con motos, envíos, solicitudes abiertas o cuentas activas, y su tipo no cambia si ya tiene historial.
 - **Solicitudes.** `GET /api/v1/solicitudes` acepta `buscar` (número, tienda, solicitante, marca, modelo o color) y `estado`, y devuelve el total en la cabecera `X-Total-Count`; la respuesta sigue siendo una lista. `PUT /api/v1/solicitudes/{id}` edita una solicitud **pendiente** de quien la registró o de Administración; lo anterior se guarda en `solicitud_ensamblaje_edicion` (inmutable) y se consulta en `GET /api/v1/solicitudes/{id}/ediciones`. "Eliminar" sigue siendo **anular con motivo** para no perder el historial.

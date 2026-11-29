@@ -30,8 +30,8 @@ public class PerfilController {
         @NotBlank String claveActual) {}
     public record CambiarClave(@NotBlank String claveActual,
         @NotBlank @Size(min = 12, max = 100) String claveNueva) {}
-    public record CambiarTelefono(@NotBlank String claveActual,
-        @Pattern(regexp = "|[+0-9 -]{6,30}") String telefono) {}
+    /** Ya no exige la contraseña; si un cliente anterior la envía, se ignora. */
+    public record CambiarTelefono(@Size(max = 30) String telefono) {}
     public record ConfirmarClave(@NotBlank String claveActual) {}
 
     @GetMapping
@@ -62,7 +62,7 @@ public class PerfilController {
     @PutMapping("/telefono")
     public PerfilService.Perfil cambiarTelefono(@Valid @RequestBody CambiarTelefono cambio,
         Authentication actor) {
-        return perfiles.cambiarTelefono(actor.getName(), cambio.claveActual(), cambio.telefono());
+        return perfiles.cambiarTelefono(actor.getName(), cambio.telefono());
     }
 
     @ExceptionHandler(ResponseStatusException.class)

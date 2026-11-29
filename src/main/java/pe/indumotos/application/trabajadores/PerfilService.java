@@ -40,8 +40,18 @@ public class PerfilService {
         return perfiles.getFirst();
     }
 
+    /**
+     * Solo Administración cambia su propio nombre de usuario desde el perfil: el nombre identifica
+     * quién registró llegadas, solicitudes y ventas, así que los demás roles lo solicitan a Administración.
+     */
     @Transactional
     public Perfil cambiarUsuario(String actor, String nuevoNombre, String claveActual) {
+        String rol = jdbc.query("SELECT r.codigo FROM usuario u JOIN rol r ON r.id_rol=u.id_rol " +
+            "WHERE u.nombre_usuario=? AND u.estado='ACTIVO'", rs -> rs.next() ? rs.getString(1) : null, actor);
+        if (rol == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta no disponible");
+        if (!"ADMIN".equals(rol))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Solo Administración puede cambiar el nombre de usuario. Solicítalo si lo necesitas.");
         Cuenta cuenta = verificarClave(actor, claveActual);
         jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor);
         String nombre = nuevoNombre == null ? "" : nuevoNombre.trim().toLowerCase(Locale.ROOT);
@@ -74,16 +84,30 @@ public class PerfilService {
             "sesion_version=sesion_version+1 WHERE id_usuario=?", encoder.encode(claveNueva), cuenta.id());
     }
 
+    /**
+     * El teléfono es un dato de contacto que no otorga permisos: se actualiza con la sesión vigente,
+     * sin pedir la contraseña. El cambio queda en la bitácora (trigger de V34) con su autor.
+     */
     @Transactional
-    public Perfil cambiarTelefono(String actor, String claveActual, String telefono) {
-        Cuenta cuenta = verificarClave(actor, claveActual);
+    public Perfil cambiarTelefono(String actor, String telefono) {
+        var ids = jdbc.query("SELECT id_usuario FROM usuario WHERE nombre_usuario=? AND estado='ACTIVO' FOR UPDATE",
+            (rs, n) -> rs.getLong(1), actor);
+        if (ids.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta no disponible");
         jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor);
-        String valor = telefono == null ? "" : telefono.trim();
-        if (!valor.isEmpty() && !valor.matches("[+0-9 -]{6,30}"))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El teléfono debe tener entre 6 y 30 caracteres válidos");
         jdbc.update("UPDATE usuario SET telefono=?,actualizado_en=CURRENT_TIMESTAMP WHERE id_usuario=?",
-            valor.isEmpty() ? null : valor, cuenta.id());
+            celularPeruano(telefono), ids.getFirst());
         return consultar(actor);
+    }
+
+    /** Celular peruano: 9 dígitos que empiezan con 9, con o sin +51. Vacío quita el teléfono. */
+    static String celularPeruano(String telefono) {
+        String digitos = telefono == null ? "" : telefono.replaceAll("[\\s-]", "");
+        if (digitos.isEmpty()) return null;
+        if (digitos.startsWith("+51")) digitos = digitos.substring(3);
+        else if (digitos.startsWith("51") && digitos.length() == 11) digitos = digitos.substring(2);
+        if (!digitos.matches("9\\d{8}"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escribe un celular de 9 dígitos que empiece con 9");
+        return digitos.substring(0, 3) + " " + digitos.substring(3, 6) + " " + digitos.substring(6);
     }
 
     private Cuenta verificarClave(String actor, String claveActual) {

@@ -149,6 +149,14 @@ CROSS JOIN ubicacion d CROSS JOIN usuario u
 WHERE d.codigo='DEMO_TIENDA_NORTE' AND u.nombre_usuario=current_setting('indumotos.demo_admin')
 AND NOT EXISTS (SELECT 1 FROM venta_motocicleta x WHERE x.id_motocicleta=m.id_motocicleta);
 
+-- V35 copia los modelos al migrar, antes de esta carga; sin su fila en catalogo_modelo
+-- las combinaciones demo no aparecen como opciones del catálogo.
+INSERT INTO catalogo_modelo(marca,modelo)
+SELECT DISTINCT ON (lower(btrim(marca)),lower(btrim(modelo))) marca,modelo
+FROM catalogo_motocicleta
+ORDER BY lower(btrim(marca)),lower(btrim(modelo)),id_catalogo
+ON CONFLICT DO NOTHING;
+
 COMMIT;
 
 SELECT count(*) AS motocicletas_demo FROM motocicleta WHERE chasis_completo LIKE 'IND-DEMO-S2-%';

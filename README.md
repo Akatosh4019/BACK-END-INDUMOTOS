@@ -74,3 +74,34 @@ Base para la vitrina de tienda. Todo es aditivo: los modelos existentes conserva
 | `PUT /api/v1/catalogo-modelos/{id}/fotos/orden` · `DELETE …/fotos/{fotoId}` | `CATALOGO_GESTIONAR` | Reordenar o eliminar fotos |
 
 La consulta pública de la vitrina (modelos activos y disponibilidad por tienda) llega en una fase posterior.
+
+## Trabajadores: datos completos, DNI y sedes (V42 y V43)
+
+- **Datos del trabajador (V42).** Tipo de documento (DNI, carné de extranjería, pasaporte u otro), correo, quién creó la cuenta y obligación de cambiar la contraseña inicial. El DNI se valida con 8 dígitos y el correo es único.
+- **Consulta de DNI.** `GET /api/v1/consulta-dni/{dni}` (permiso `USUARIOS_CREAR`) devuelve nombres y un usuario sugerido desde RENIEC mediante APIsPERU (`DNI_PROVEEDOR=apisperu`, por defecto) o JSON.pe (`DNI_PROVEEDOR=jsonpe`). El token va en `DNI_API_TOKEN` del `.env` y nunca llega al navegador. Sin token, el formulario se llena a mano.
+- **Contraseñas.** Administración asigna una contraseña temporal con `PUT /api/v1/usuarios/{id}/clave`; se cierran las sesiones de la cuenta y debe cambiarla al ingresar.
+- **Sedes (V43).** Un trabajador puede tener varias sedes (almacén, tienda o taller) y una principal: `GET/PUT /api/v1/usuarios/{id}/sedes`. Comercial, Facturación y Vitrina solo tienen tiendas; la principal se copia a `usuario_tienda` para los módulos por tienda. Administración no necesita sede.
+
+
+## Recuperar el acceso (V44)
+
+- **Administrador:** en el login, "¿Olvidaste tu contraseña?" envía un código de 6 dígitos a su correo registrado. El código vence en 15 minutos, sirve una sola vez y admite 5 intentos.
+- **Trabajadores:** piden ayuda con su usuario y DNI. Administración ve la solicitud en Trabajadores → "Revisar solicitudes" y la aprueba o la rechaza. Si el trabajador tiene correo, recibe un código; si no, se muestra una contraseña temporal para entregársela en persona, y deberá cambiarla al ingresar.
+- La respuesta nunca revela si una cuenta existe. Hay un límite de 3 solicitudes por hora por cuenta y 10 por IP. Los códigos se guardan como hash y cada recuperación queda en la auditoría.
+
+### Configurar el envío con Gmail
+
+1. En la cuenta de Google: Seguridad → activar **Verificación en 2 pasos**.
+2. Seguridad → **Contraseñas de aplicaciones** → crear una llamada "Indumotos". Google muestra una clave de 16 letras.
+3. En `.env` (nunca se sube a Git):
+   ```
+   CORREO_SERVIDOR=smtp.gmail.com
+   CORREO_PUERTO=587
+   CORREO_USUARIO=tu_correo@gmail.com
+   CORREO_CLAVE=la_clave_de_16_letras_sin_espacios
+   CORREO_TLS=true
+   ```
+4. Recrear la API: `docker compose up -d api`.
+5. Registrar el correo del administrador en Trabajadores → su ficha → Editar datos.
+
+Para revocar el acceso, borra la contraseña de aplicación en Google. La contraseña normal de Gmail nunca se usa.

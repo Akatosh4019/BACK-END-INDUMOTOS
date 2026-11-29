@@ -16,7 +16,15 @@ public final class PoliticaPermisos {
     /** Roles con permisos fijos que no se pueden cambiar desde la pantalla. */
     public static final Map<String, Set<String>> PERMISOS_FIJOS = Map.of("VITRINA", Set.of("CATALOGO_VER"));
 
+    /** Cuentas que son una pantalla (no una persona): sin menú, sin aviso de inactividad. */
+    private static final Set<String> ROLES_PANTALLA = Set.of("VITRINA");
+
     private PoliticaPermisos() {}
+
+    /** Cómo se usa la sesión de la cuenta: PANTALLA (Vitrina) o TRABAJADOR. */
+    public static String modoSesion(String rol) {
+        return ROLES_PANTALLA.contains(rol) ? "PANTALLA" : "TRABAJADOR";
+    }
 
     /** Motivo por el que los permisos del rol no se editan, o {@code null} si se pueden editar. */
     public static String motivoRolFijo(String rol) {

@@ -1,0 +1,51 @@
+package pe.indumotos.presentation;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.ComercialService;
+
+@RestController
+@RequestMapping("/api/v1/comercial")
+public class ComercialController {
+    private final ComercialService servicio;
+    public ComercialController(ComercialService servicio) {this.servicio=servicio;}
+    public record Nueva(long motocicletaId,boolean requiereArmado,String observacion) {}
+    public record Cambio(String accion,String motivo) {}
+    public record Preparacion(String estado,String motivo) {}
+    public record Venta(Long tiendaId,String referenciaPago,String comprobante,BigDecimal importe) {}
+    @GetMapping("/opciones") public List<ComercialService.Opcion> opciones() {return servicio.opciones();}
+    @GetMapping("/motos") public ComercialService.Pagina<ComercialService.Moto> buscar(
+        @RequestParam(defaultValue="") String marca,@RequestParam(defaultValue="") String modelo,
+        @RequestParam(defaultValue="") String color,@RequestParam(defaultValue="") String chasis,@RequestParam(defaultValue="0") int pagina,Authentication a) {
+        return servicio.buscar(marca,modelo,color,chasis,pagina,a.getName());
+    }
+    @PostMapping("/solicitudes") public ResponseEntity<ComercialService.Solicitud> crear(@RequestBody Nueva datos,Authentication a) {
+        return ResponseEntity.status(201).body(servicio.crear(datos.motocicletaId(),datos.requiereArmado(),datos.observacion(),a.getName()));
+    }
+    @GetMapping("/solicitudes") public ComercialService.Pagina<ComercialService.Solicitud> listar(
+        @RequestParam(defaultValue="mis") String vista,@RequestParam(defaultValue="") String estado,@RequestParam(defaultValue="0") int pagina,Authentication a) {
+        return servicio.listar(vista,estado,pagina,a.getName());
+    }
+    @GetMapping("/solicitudes/{id}") public ComercialService.Solicitud detalle(@PathVariable long id,Authentication a) {return servicio.detalle(id,a.getName());}
+    @GetMapping("/solicitudes/{id}/historial") public List<ComercialService.Evento> historial(@PathVariable long id,Authentication a) {return servicio.historial(id,a.getName());}
+    @PostMapping("/solicitudes/{id}/cancelacion") public ComercialService.Solicitud cancelar(@PathVariable long id,@RequestBody Cambio datos,Authentication a) {
+        return servicio.cancelar(id,datos.motivo(),a.getName());
+    }
+    @PostMapping("/solicitudes/{id}/atencion") public ComercialService.Solicitud atender(@PathVariable long id,@RequestBody Cambio datos,Authentication a) {
+        return servicio.atender(id,datos.accion(),datos.motivo(),a.getName());
+    }
+    @PostMapping("/solicitudes/{id}/preparacion") public ComercialService.Solicitud preparar(@PathVariable long id,@RequestBody Preparacion datos,Authentication a) {
+        return servicio.preparar(id,datos.estado(),datos.motivo(),a.getName());
+    }
+    @PostMapping("/solicitudes/{id}/venta") public ComercialService.Solicitud vender(@PathVariable long id,@RequestBody Venta datos,Authentication a) {
+        return servicio.vender(id,datos.tiendaId(),datos.referenciaPago(),datos.comprobante(),datos.importe(),a.getName());
+    }
+    @ExceptionHandler(ResponseStatusException.class) public ResponseEntity<Map<String,String>> error(ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode()).body(Map.of("error",e.getReason()==null?"No se pudo completar la operación":e.getReason()));
+    }
+}

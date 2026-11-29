@@ -27,6 +27,7 @@ public class VentasService {
             "AND NOT EXISTS(SELECT 1 FROM envio_solicitud_motocicleta e WHERE e.id_motocicleta=a.id_motocicleta AND e.recibido_en IS NULL) " +
             "AND coalesce((SELECT d.estado FROM disponibilidad_evento d WHERE d.id_motocicleta=a.id_motocicleta " +
             "ORDER BY d.id_evento DESC LIMIT 1),'HABILITADA') <> 'BLOQUEADA' " +
+            "AND NOT EXISTS(SELECT 1 FROM solicitud_venta sv WHERE sv.id_motocicleta=a.id_motocicleta AND sv.estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')) " +
             "AND NOT EXISTS(SELECT 1 FROM diferencia_datos f WHERE f.id_motocicleta=a.id_motocicleta AND f.estado='PENDIENTE')),"+
             "(SELECT count(*) FROM venta_motocicleta v WHERE v.id_tienda=t.id_ubicacion) " +
             "FROM ubicacion t WHERE t.tipo='TIENDA' AND t.activo ORDER BY t.nombre",
@@ -79,6 +80,7 @@ public class VentasService {
             "AND NOT EXISTS(SELECT 1 FROM envio_solicitud_motocicleta e WHERE e.id_motocicleta=m.id_motocicleta AND e.recibido_en IS NULL) " +
             "AND coalesce((SELECT d.estado FROM disponibilidad_evento d WHERE d.id_motocicleta=m.id_motocicleta " +
             "ORDER BY d.id_evento DESC LIMIT 1),'HABILITADA') <> 'BLOQUEADA' " +
+            "AND NOT EXISTS(SELECT 1 FROM solicitud_venta s WHERE s.id_motocicleta=m.id_motocicleta AND s.estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')) " +
             "AND NOT EXISTS(SELECT 1 FROM diferencia_datos f WHERE f.id_motocicleta=m.id_motocicleta AND f.estado='PENDIENTE')";
         long total=jdbc.queryForObject("SELECT count(*)"+from,Long.class,id);
         var items=jdbc.query("SELECT m.id_motocicleta,m.chasis_completo,m.marca,m.modelo,m.color"+from+
@@ -127,6 +129,11 @@ public class VentasService {
             "SELECT ?,?,id_usuario,?,?,? FROM usuario WHERE nombre_usuario=? AND estado='ACTIVO'",
             motoId,id,referenciaPago.trim(),referencia.trim(),importe,usuario); }
         catch(DuplicateKeyException ex) { throw error(HttpStatus.CONFLICT,"Moto o comprobante ya registrado"); }
+        jdbc.update("INSERT INTO solicitud_venta_evento(id_solicitud,estado,motivo,id_actor) " +
+            "SELECT s.id_solicitud,'VENDIDA','Venta registrada con pago y comprobante externos',u.id_usuario FROM solicitud_venta s " +
+            "JOIN usuario u ON u.nombre_usuario=? WHERE s.id_motocicleta=? AND s.estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')",usuario,motoId);
+        jdbc.update("UPDATE solicitud_venta SET estado='VENDIDA',actualizada_en=CURRENT_TIMESTAMP WHERE id_motocicleta=? " +
+            "AND estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')",motoId);
     }
 
     private void validarPagina(int pagina) {

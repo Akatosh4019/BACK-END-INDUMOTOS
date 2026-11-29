@@ -1,0 +1,86 @@
+package pe.indumotos.infrastructure;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.math.BigDecimal;
+import java.util.UUID;
+import org.junit.jupiter.api.*;
+import org.flywaydb.core.Flyway;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.*;
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class ComercialPostgresTest {
+    JdbcTemplate jdbc;TransactionTemplate tx;ComercialService servicio;DisponibilidadService disponibilidad;String schema;
+    @BeforeAll void preparar() {
+        Assumptions.assumeTrue(System.getenv("COMERCIAL_TEST_DB_URL")!=null,"Requiere PostgreSQL de pruebas");
+        schema="prueba_comercial_"+UUID.randomUUID().toString().replace("-","");
+        var ds=new DriverManagerDataSource(System.getenv("COMERCIAL_TEST_DB_URL")+"?currentSchema="+schema,
+            System.getenv("COMERCIAL_TEST_DB_USER"),System.getenv("COMERCIAL_TEST_DB_PASSWORD"));
+        Flyway.configure().dataSource(ds).schemas(schema).locations("classpath:db/migration").load().migrate();
+        jdbc=new JdbcTemplate(ds);tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
+        disponibilidad=new DisponibilidadService(jdbc);
+        servicio=new ComercialService(jdbc,disponibilidad,new PermisoService(new JdbcPermisoRepository(jdbc)),new VentasService(jdbc));
+    }
+    @AfterAll void limpiar(){if(jdbc!=null&&schema.matches("prueba_comercial_[a-f0-9]+"))jdbc.execute("DROP SCHEMA "+schema+" CASCADE");}
+    private void caso(java.util.function.LongConsumer prueba) {
+        tx.executeWithoutResult(status->{
+            for(String[] u:new String[][]{{"sixto","COMERCIAL"},{"otro","COMERCIAL"},{"admin","ADMIN"},{"moises","ENSAMBLAJE"}})
+                jdbc.update("INSERT INTO usuario(id_rol,nombre_completo,nombre_usuario,clave_hash) SELECT id_rol,?,?,? FROM rol WHERE codigo=?",u[0],u[0],"hash",u[1]);
+            long admin=jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE nombre_usuario='admin'",Long.class);
+            long llegada=jdbc.queryForObject("INSERT INTO llegada(numero_guia,id_receptor,cantidad_declarada,cantidad_recibida) VALUES('PRUEBA',?,1,1) RETURNING id_llegada",Long.class,admin);
+            long moto=jdbc.queryForObject("INSERT INTO motocicleta(id_llegada,marca,modelo,color,chasis_completo,numero_motor,dua,item_dua,id_creador) VALUES(?,'RONCO','CITY','GRIS','PRUEBA00001234','MOTOR','DUA','1',?) RETURNING id_motocicleta",Long.class,llegada,admin);
+            long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
+            jdbc.update("INSERT INTO movimiento_motocicleta(id_motocicleta,tipo,id_destino,id_registrador,ocurrido_en) VALUES(?,'UBICACION',?,?,CURRENT_TIMESTAMP)",moto,tienda,admin);
+            try{prueba.accept(moto);}finally{status.setRollbackOnly();}
+        });
+    }
+    @Test void filtrosYPreparacionNoInventada(){caso(id->{
+        var r=servicio.buscar("RONCO","CITY","GRIS","",0);assertEquals(1,r.totalElementos());
+        assertEquals(id,r.items().getFirst().id());assertEquals("SIN_CONFIRMAR",r.items().getFirst().preparacion());
+        assertEquals(1,servicio.buscar("","","","1234",0).totalElementos());
+        assertEquals(0,servicio.buscar("","","","9999",0).totalElementos());
+        assertThrows(ResponseStatusException.class,()->servicio.buscar("","","","",0));
+    });}
+    @Test void comprometeUnidadYBloqueaDuplicados(){caso(id->{
+        servicio.crear(id,false,"Cliente interesado","sixto");
+        assertFalse(disponibilidad.consultar(id).puedeOfrecerse());
+        assertThrows(ResponseStatusException.class,()->servicio.crear(id,false,"","otro"));
+        assertNull(new JdbcAsignacionRepository(jdbc).candidata(id));
+        long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
+        assertEquals(0,new VentasService(jdbc).stock("admin",tienda,0).totalElementos());
+        assertEquals(0,new VentasService(jdbc).compania().stream().filter(t->t.id()==tienda).findFirst().orElseThrow().disponibles());
+    });}
+    @Test void protegePedidosPropiosYCancelaConHistorial(){caso(id->{
+        var s=servicio.crear(id,false,"","sixto");
+        assertEquals(0,servicio.listar("mis","",0,"otro").totalElementos());
+        assertThrows(ResponseStatusException.class,()->servicio.detalle(s.id(),"otro"));
+        assertThrows(ResponseStatusException.class,()->servicio.cancelar(s.id(),"Error","otro"));
+        assertEquals("CANCELADA",servicio.cancelar(s.id(),"Elegí otra unidad","sixto").estado());
+        assertEquals(2,servicio.historial(s.id(),"sixto").size());assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+    });}
+    @Test void cancelacionEnAtencionRequiereRespuesta(){caso(id->{
+        var s=servicio.crear(id,true,"Armar","sixto");
+        servicio.atender(s.id(),"ATENDER","Revisando","admin");
+        assertEquals("CANCELACION_SOLICITADA",servicio.cancelar(s.id(),"Cliente cambió de modelo","sixto").estado());
+        assertFalse(disponibilidad.consultar(id).puedeOfrecerse());
+        assertThrows(ResponseStatusException.class,()->servicio.preparar(s.id(),"ARMADA","Lista","moises"));
+        servicio.atender(s.id(),"ACEPTAR_CANCELACION","Trabajo detenido","admin");assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+    });}
+    @Test void preparaPorUnidadYConservaMecanico(){caso(id->{
+        var s=servicio.crear(id,true,"","sixto");servicio.atender(s.id(),"ATENDER","Coordinar armado","admin");
+        assertThrows(ResponseStatusException.class,()->servicio.preparar(s.id(),"ARMADA","Lista","sixto"));
+        assertEquals("ARMADA",servicio.preparar(s.id(),"ARMADA","Armado terminado","moises").moto().preparacion());
+        assertTrue(servicio.historial(s.id(),"sixto").stream().anyMatch(e->e.actor().equals("moises")&&e.estado().equals("ARMADA")));
+    });}
+    @Test void ventaCierraPedidoYNoVuelveAOfrecerse(){caso(id->{
+        var s=servicio.crear(id,false,"","sixto");servicio.atender(s.id(),"ATENDER","Verificado","admin");
+        long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
+        assertEquals("VENDIDA",servicio.vender(s.id(),tienda,"PAGO-PRUEBA","BOLETA-PRUEBA",new BigDecimal("100.00"),"admin").estado());
+        assertEquals("VENDIDA",disponibilidad.consultar(id).estado());
+        assertThrows(ResponseStatusException.class,()->servicio.cancelar(s.id(),"Error","sixto"));
+    });}
+}

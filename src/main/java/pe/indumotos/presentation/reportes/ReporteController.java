@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.reportes.RotacionService;
 import pe.indumotos.application.ventas.ReportesService;
 
 /** Análisis → Reportes. Solo lectura; requiere REPORTES_CONSULTAR (reservado para Administración). */
@@ -15,8 +16,17 @@ import pe.indumotos.application.ventas.ReportesService;
 @RequestMapping("/api/v1/reportes")
 public class ReporteController {
     private final ReportesService reportes;
+    private final RotacionService rotacion;
 
-    public ReporteController(ReportesService reportes) { this.reportes = reportes; }
+    public ReporteController(ReportesService reportes, RotacionService rotacion) {
+        this.reportes = reportes; this.rotacion = rotacion;
+    }
+
+    /** Rotación de cada modelo (alta, media, baja o sin ventas), stock y mínimo sugerido. Ventana: 30, 60, 90 o 180 días. */
+    @GetMapping("/rotacion")
+    public RotacionService.ReporteRotacion rotacion(@RequestParam(required = false) Integer dias) {
+        return rotacion.reporte(RotacionService.ventana(dias));
+    }
 
     /** Ventas del periodo (SEMANA, MES o ANIO) y stock actual por modelo. */
     @GetMapping("/ventas")

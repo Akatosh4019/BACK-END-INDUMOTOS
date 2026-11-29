@@ -166,4 +166,35 @@ class ComercialPostgresTest {
         assertThrows(ResponseStatusException.class,()->new VentasService(jdbc).registrar("cristian",null,id,"PAGO-2","EB01-OTRA",new BigDecimal("7000.00")));
     });}
 
+    private pe.indumotos.application.EnsamblajeService ensamblaje(){return new pe.indumotos.application.EnsamblajeService(jdbc,servicio,new PermisoService(new JdbcPermisoRepository(jdbc)));}
+    private void caja(long id){jdbc.update("INSERT INTO preparacion_motocicleta_evento(id_motocicleta,estado,motivo,id_actor) SELECT ?,'EN_CAJA','Unidad de prueba',id_usuario FROM usuario WHERE nombre_usuario='admin'",id);}
+    @Test void pedidoEnsamblajeLlegaAAlmacenYActualizaPreparacion(){caso(id->{
+        jdbc.update("INSERT INTO usuario(id_rol,nombre_completo,nombre_usuario,clave_hash) SELECT id_rol,'Almacén','almacen','hash' FROM rol WHERE codigo='ALMACEN'");
+        var s=ensamblaje();assertThrows(ResponseStatusException.class,()->s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","",null),"sixto"));
+        caja(id);assertThrows(ResponseStatusException.class,()->s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"NO EXISTE","",null),"admin"));
+        var p=s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","Preparar para exhibición",null),"admin");
+        assertEquals(p.id(),s.listar("almacen").getFirst().id());assertEquals("EN_CAJA",servicio.moto(id,"admin").preparacion());
+        assertThrows(ResponseStatusException.class,()->s.crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"JAIR","",null),"admin"));
+        s.avanzar(p.id(),"EN_PROCESO","almacen");assertEquals("EN_ENSAMBLAJE",servicio.moto(id,"admin").preparacion());
+        s.avanzar(p.id(),"TERMINADO","almacen");assertEquals("ARMADA",servicio.moto(id,"admin").preparacion());assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+        assertThrows(ResponseStatusException.class,()->s.avanzar(p.id(),"EN_PROCESO","almacen"));
+    });}
+    @Test void motoVendidaEnCajaPuedeEnsamblarseSinReabrirVenta(){caso(id->{
+        caja(id);registroVentas().guardar(null,entradaVenta(id,UUID.randomUUID(),datosVenta("FINALIZADO","Cliente ficticio"),true),"admin");
+        var p=ensamblaje().crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"GAEL","Pendiente de entrega",null),"admin");
+        assertNotNull(p);assertEquals("VENDIDA",disponibilidad.consultar(id).estado());
+    });}
+    @Test void reposicionSeCoordinaAntesDePrepararEnAlmacen(){caso(id->{
+        long destino=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
+        long rep=jdbc.queryForObject("INSERT INTO solicitud_ensamblaje(id_solicitante,id_destino) SELECT id_usuario,? FROM usuario WHERE nombre_usuario='sixto' RETURNING id_solicitud",Long.class,destino);
+        jdbc.update("INSERT INTO solicitud_ensamblaje_detalle(id_solicitud,marca,modelo,color,cantidad) VALUES(?,'RONCO','CITY','GRIS',1)",rep);
+        jdbc.update("INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador) SELECT ?,'PENDIENTE',id_usuario FROM usuario WHERE nombre_usuario='sixto'",rep);
+        assertThrows(ResponseStatusException.class,()->ensamblaje().enviar(rep,"sixto"));
+        assertNull(ensamblaje().envios("admin").getFirst().enviadaEn());
+        caja(id);ensamblaje().crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"WILLIAM","",rep),"admin");
+        assertNotNull(ensamblaje().envios("admin").getFirst().enviadaEn());
+        assertEquals(rep,ensamblaje().envios("sixto").getFirst().id());assertTrue(ensamblaje().envios("otro").isEmpty());
+        jdbc.update("INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador) SELECT ?,'EN_PREPARACION',id_usuario FROM usuario WHERE nombre_usuario='admin'",rep);
+    });}
+
 }

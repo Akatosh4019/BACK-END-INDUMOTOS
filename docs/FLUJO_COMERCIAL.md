@@ -36,7 +36,7 @@ La solicitud se identifica como venta; la reposición se mantiene en Distribuci�
 
 Iniciar venta abre el registro de la unidad con los campos del control de ventas proporcionado por la empresa. La identificación se completa desde el inventario y se conserva con el registro. Cliente, teléfono, fecha, vendedor, precio, forma de pago, comprobante de origen (GAR) y los tres estados son obligatorios. Solo observación, comprobante actual, regalos y detalle son opcionales. No existe un campo IT: era el icono de tipo de dato de la hoja.
 
-V48 permite preparar un pedido de armado para un mecánico activo de Ensamblaje y con permiso de preparación. Requiere unidad disponible, confirmada EN_CAJA y sin pedido activo; vuelve a validar todo al guardar. La fecha procede del servidor y los datos de identificación se toman del inventario. La asignación no modifica disponibilidad ni afirma que la moto esté armada. La bandeja individual del mecánico y el avance de este nuevo pedido quedan para la siguiente etapa; no se presentan como terminados en esta entrega.
+V48 permite preparar un pedido de armado para un mecánico activo de Ensamblaje y con permiso de preparación. Requiere unidad disponible, confirmada EN_CAJA y sin pedido activo; vuelve a validar todo al guardar. La fecha procede del servidor y los datos de identificación se toman del inventario. La asignación no modifica disponibilidad ni afirma que la moto esté armada. V50 incorpora la bandeja de Almacén y el avance; el mecánico queda identificado por su nombre en el pedido.
 
 ## Registro y consulta de ventas
 
@@ -47,3 +47,13 @@ Vendedor y forma de pago ofrecen sugerencias filtradas al escribir y admiten tex
 Cada guardado aparece en una tabla paginada con búsqueda por cliente, chasis o comprobante y filtro de fechas. Facturación consulta sus propios registros; Administración puede consultar todos. Se puede continuar un registro en proceso y actualizar seguimiento después de confirmar, conservando los datos económicos confirmados. La clave de envío evita duplicar un guardado repetido y solo se permite un registro activo por unidad.
 
 La venta con pago y comprobante confirmados puede registrarse mientras la unidad permanece en un almacén activo, incluso EN_CAJA. La tienda de venta identifica al responsable comercial, no una ubicación física nueva. El registro no crea movimientos ni cambia la preparación. Se mantienen los controles de venta duplicada, tránsito, bloqueos y diferencias pendientes.
+
+## Coordinación de reposición y ensamblaje
+
+Facturación recibe la reposición de Comercial. En el detalle puede buscar unidades del inventario para ensamblaje o enviar la reposición a Almacén para preparación y traslado. Antes del envío de Facturación, Almacén no puede pasar esa reposición a EN_PREPARACION. Las reposiciones que ya se preparaban antes de V50 se conservan como enviadas para no detener el trabajo existente.
+
+Iniciar ensamblaje permite también un pedido comunicado personalmente. Marca, modelo, color y chasis identifican una unidad real, seleccionada mediante búsqueda; cambiar los filtros no sobrescribe su ficha. No se añaden combinaciones de las capturas a un inventario donde esas motos no están registradas. La fecha procede del servidor, el mecánico se elige entre MOISES, JAIR, WILLIAM y GAEL y la observación es opcional. Estos nombres son un catálogo de mecánicos, no cuentas ni permisos nuevos.
+
+Solo Facturación y Administración crean pedidos. Almacén los recibe en su bandeja y registra PENDIENTE → EN_PROCESO → TERMINADO. Al iniciar se registra EN_ENSAMBLAJE; al terminar, ARMADA. Cada avance guarda su actor y fecha en pedido_armado_evento. La creación, en cambio, conserva EN_CAJA. La unidad puede estar disponible o vendida pendiente de preparación; se rechazan bloqueos, tránsito, preparación distinta de EN_CAJA y pedidos activos duplicados. El ensamblaje no registra ventas, pagos ni movimientos físicos.
+
+El pedido queda ligado a una reposición si se inicia desde su detalle. La preparación y el traslado continúan como operaciones distintas; una moto armada puede pasar directamente a la coordinación de traslado existente. La bandeja muestra los últimos 100 pedidos y permite filtrar por chasis, modelo, mecánico o estado.

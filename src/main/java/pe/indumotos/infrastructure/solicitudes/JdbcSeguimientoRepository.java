@@ -43,6 +43,8 @@ public class JdbcSeguimientoRepository implements SeguimientoRepository {
 
     @Override
     public Evento agregar(long id, String nuevoEstado, String motivo, String usuario) {
+        if (java.util.Set.of("EN_PREPARACION","ATENDIDA").contains(nuevoEstado) && !Boolean.TRUE.equals(jdbc.queryForObject("SELECT enviada_almacen_en IS NOT NULL FROM solicitud_ensamblaje WHERE id_solicitud=?",Boolean.class,id)))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Facturación debe enviar primero esta reposición a Almacén.");
         Long evento = jdbc.queryForObject("INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador,motivo) " +
             "SELECT ?, ?, id_usuario, ? FROM usuario WHERE nombre_usuario=? AND estado='ACTIVO' RETURNING id_evento",
             Long.class,id,nuevoEstado,motivo,usuario);

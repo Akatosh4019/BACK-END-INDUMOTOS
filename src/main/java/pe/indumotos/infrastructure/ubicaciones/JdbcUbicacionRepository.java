@@ -75,6 +75,9 @@ public class JdbcUbicacionRepository implements UbicacionRepository {
         if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM usuario_tienda t JOIN usuario u " +
             "ON u.id_usuario=t.id_usuario WHERE t.id_tienda=? AND u.estado='ACTIVO')", Boolean.class, id)))
             return "Hay cuentas activas asignadas a esta tienda; cámbialas de sede antes de desactivarla";
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM usuario_sede s JOIN usuario u " +
+            "ON u.id_usuario=s.id_usuario WHERE s.id_ubicacion=? AND u.estado='ACTIVO')", Boolean.class, id)))
+            return "Hay trabajadores activos asignados a esta sede; cámbialos de sede antes de desactivarla";
         return null;
     }
 
@@ -84,9 +87,10 @@ public class JdbcUbicacionRepository implements UbicacionRepository {
             "WHERE id_origen=? OR id_destino=?) OR EXISTS(SELECT 1 FROM solicitud_ensamblaje WHERE id_destino=?) " +
             "OR EXISTS(SELECT 1 FROM envio_solicitud_motocicleta WHERE id_origen=? OR id_destino=?) " +
             "OR EXISTS(SELECT 1 FROM usuario_tienda WHERE id_tienda=?) " +
+            "OR EXISTS(SELECT 1 FROM usuario_sede WHERE id_ubicacion=?) " +
             "OR EXISTS(SELECT 1 FROM venta_motocicleta WHERE id_tienda=?) " +
             "OR EXISTS(SELECT 1 FROM llegada WHERE id_almacen_recepcion=?)",
-            Boolean.class, id, id, id, id, id, id, id, id));
+            Boolean.class, id, id, id, id, id, id, id, id, id));
     }
 
     @Override

@@ -43,7 +43,9 @@ public class VentasService {
         Long asignada=(Long)cuenta.getFirst()[1];
         if(!admin && asignada==null) throw error(HttpStatus.CONFLICT,"Administración debe asignarte una tienda");
         if(admin && elegida==null) throw error(HttpStatus.BAD_REQUEST,"Elige una tienda");
-        if(!admin && elegida!=null && !elegida.equals(asignada))
+        if(!admin && elegida!=null && !elegida.equals(asignada) && !Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM usuario_sede s JOIN usuario u ON u.id_usuario=s.id_usuario " +
+            "WHERE u.nombre_usuario=? AND s.id_ubicacion=?)",Boolean.class,usuario,elegida)))
             throw error(HttpStatus.FORBIDDEN,"No tienes acceso a esa tienda");
         long id=admin?elegida:asignada;
         if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM ubicacion " +
@@ -70,6 +72,10 @@ public class VentasService {
             "id_asignador=EXCLUDED.id_asignador,asignada_en=CURRENT_TIMESTAMP",
             tiendaId,actor,usuarioId);
         if(n==0) throw error(HttpStatus.BAD_REQUEST,"Elige una cuenta activa de Comercial o Facturación");
+        jdbc.update("UPDATE usuario_sede SET principal=false WHERE id_usuario=? AND id_ubicacion<>?",usuarioId,tiendaId);
+        jdbc.update("INSERT INTO usuario_sede(id_usuario,id_ubicacion,principal,id_asignador) " +
+            "SELECT ?,?,true,id_usuario FROM usuario WHERE nombre_usuario=? " +
+            "ON CONFLICT(id_usuario,id_ubicacion) DO UPDATE SET principal=true",usuarioId,tiendaId,actor);
     }
 
     public Pagina<Moto> stock(String usuario,Long elegida,int pagina) {

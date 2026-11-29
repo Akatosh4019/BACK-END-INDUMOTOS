@@ -12,7 +12,7 @@ Esta es la API y la base de datos del sistema Indumotos. Las actualizaciones de 
 
 La API comprueba el JWT, los permisos y las reglas de cada operación. Las fotos de guías y los borradores quedan en PostgreSQL, por lo que sobreviven a reinicios de contenedores. El OCR de Tesseract solo propone datos: una persona debe verificarlos. La base incluye migraciones Flyway **V1–V39**. Las tablas y API internas de ventas se conservan por compatibilidad, aunque **Modo tienda** y el registro de ventas se retiraron de la interfaz web de esta entrega. No hay cobro en línea.
 
-Al iniciar Docker con el perfil `demo` se cargan automáticamente 20 motocicletas de prueba, un catálogo utilizable y dos guías **completamente ficticias** con imágenes para practicar el registro y el OCR. No son documentos comerciales. [Detalles de los datos de demostración](src/main/resources/db/demo/README.md).
+En una base de práctica, Docker carga los datos ficticios con el perfil `demo` y `DEMO_USUARIOS_CLAVE` definida en `.env`. Incluye cuentas de todos los roles, 48 motos, guías pendientes y confirmadas, solicitudes, ventas y casos de inventario. Las dos guías pendientes tienen imágenes para practicar el registro y el OCR. [Detalles de los datos de demostración](src/main/resources/db/demo/README.md).
 
 **Aporte incorporado de Luciana Gutiérrez:** Administración puede consultar el detalle, permisos e historial de una cuenta, y desactivarla o reactivarla con motivo. El cambio de estado conserva los registros e invalida sesiones anteriores. La consulta de disponibilidad indica quién registró el estado, por qué una moto no se puede ofrecer y si tiene una diferencia pendiente.
 

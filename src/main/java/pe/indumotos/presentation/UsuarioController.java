@@ -39,9 +39,16 @@ public class UsuarioController {
         @NotBlank @Size(min=3, max=80) @Pattern(regexp="[A-Za-z0-9._-]+") String nombreUsuario,
         @NotBlank @Size(min=12, max=100) String clave,
         @NotBlank @Size(max=50) @Pattern(regexp="[A-Za-z_]+") String rolCodigo,
-        Long tiendaId, String nombres, String apellidos, String correo, String telefono, String dni) {
+        Long tiendaId, String nombres, String apellidos, String correo, @Pattern(regexp="|[+0-9 -]{6,30}") String telefono, String dni,
+        @Pattern(regexp="|[A-Za-z0-9-]{5,20}") String documento) {
         public CrearUsuario(String nombreCompleto, String nombreUsuario, String clave, String rolCodigo, Long tiendaId) {
-            this(nombreCompleto, nombreUsuario, clave, rolCodigo, tiendaId, null, null, null, null, null);
+            this(nombreCompleto, nombreUsuario, clave, rolCodigo, tiendaId, null, null, null, null, null, null);
+        }
+        public CrearUsuario(String nombreCompleto, String nombreUsuario, String clave, String rolCodigo, Long tiendaId, String documento, String telefono) {
+            this(nombreCompleto, nombreUsuario, clave, rolCodigo, tiendaId, null, null, null, telefono, null, documento);
+        }
+        public CrearUsuario(String nombreCompleto, String nombreUsuario, String clave, String rolCodigo, Long tiendaId, String nombres, String apellidos, String correo, String telefono, String dni) {
+            this(nombreCompleto, nombreUsuario, clave, rolCodigo, tiendaId, nombres, apellidos, correo, telefono, dni, null);
         }
     }
     public record UsuarioCreado(Long id, String nombreCompleto, String nombreUsuario, String rolCodigo) {}
@@ -56,15 +63,15 @@ public class UsuarioController {
         @RequestParam(defaultValue = "0") int pagina,
         @RequestParam(defaultValue = "10") int tamano) {
         if (pagina < 0 || tamano != 10)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Página o tamaño no válidos");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "PÃ¡gina o tamaÃ±o no vÃ¡lidos");
         String filtro = buscar.trim();
         if (filtro.length() > 180)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Búsqueda demasiado larga");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "BÃºsqueda demasiado larga");
         String filtroRol = rol.trim().toUpperCase(Locale.ROOT);
         String filtroEstado = estado.trim().toUpperCase(Locale.ROOT);
         if (filtroRol.length() > 50 || (!filtroEstado.isEmpty()
             && !filtroEstado.equals("ACTIVO") && !filtroEstado.equals("INACTIVO")))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtro no válido");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtro no vÃ¡lido");
         String condiciones = " FROM usuario u JOIN rol r ON r.id_rol=u.id_rol "
             + "LEFT JOIN usuario_tienda ut ON ut.id_usuario=u.id_usuario "
             + "LEFT JOIN ubicacion ti ON ti.id_ubicacion=ut.id_tienda "
@@ -88,28 +95,29 @@ public class UsuarioController {
     public ResponseEntity<UsuarioCreado> crear(@Valid @RequestBody CrearUsuario request,
         org.springframework.security.core.Authentication actor) {
         boolean personales = request.nombres() != null || request.apellidos() != null || request.correo() != null
-            || request.telefono() != null || request.dni() != null;
+            || request.dni() != null;
         DatosPersonales datos = personales ? new DatosPersonales(request.nombres(), request.apellidos(),
             request.correo(), request.telefono(), request.dni()).normalizados() : null;
         String nombreCompleto = datos == null ? request.nombreCompleto().trim() : datos.nombreCompleto();
         String rol = request.rolCodigo().trim().toUpperCase(Locale.ROOT);
         Long rolId = jdbc.query("SELECT id_rol FROM rol WHERE codigo = ? AND estado = 'ACTIVO'",
             rs -> rs.next() ? rs.getLong(1) : null, rol);
-        if (rolId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol no válido o inactivo");
+        if (rolId == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol no vÃ¡lido o inactivo");
         if (request.tiendaId() != null) {
             if (!rol.equals("COMERCIAL") && !rol.equals("FACTURACION"))
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La sede solo corresponde a Comercial o Facturación");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La sede solo corresponde a Comercial o FacturaciÃ³n");
             Boolean tiendaValida = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM ubicacion " +
                 "WHERE id_ubicacion=? AND tipo='TIENDA' AND activo)", Boolean.class, request.tiendaId());
             if (!Boolean.TRUE.equals(tiendaValida))
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tienda no válida");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tienda no vÃ¡lida");
         }
         String username = request.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         Long id = jdbc.queryForObject("INSERT INTO usuario (id_rol, nombre_completo, nombre_usuario, clave_hash," +
-            "nombres,apellidos,correo,telefono,dni) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id_usuario", Long.class, rolId,
+            "nombres,apellidos,correo,telefono,dni,documento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id_usuario", Long.class, rolId,
             nombreCompleto, username, encoder.encode(request.clave()), datos == null ? null : datos.nombres(),
             datos == null ? null : datos.apellidos(), datos == null ? null : datos.correo(),
-            datos == null ? null : datos.telefono(), datos == null ? null : datos.dni());
+            datos == null ? normalizarTelefono(request.telefono()) : datos.telefono(), datos == null ? null : datos.dni(),
+            normalizarDocumento(request.documento()));
         if (request.tiendaId() != null)
             jdbc.update("INSERT INTO usuario_tienda(id_usuario,id_tienda,id_asignador) " +
                 "SELECT ?,?,id_usuario FROM usuario WHERE nombre_usuario=?", id, request.tiendaId(),
@@ -118,10 +126,18 @@ public class UsuarioController {
             .body(new UsuarioCreado(id, nombreCompleto, username, rol));
     }
 
+    private static String normalizarDocumento(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static String normalizarTelefono(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<java.util.Map<String, String>> duplicado() {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(java.util.Map.of("error", "El nombre de usuario o DNI ya está registrado"));
+            .body(java.util.Map.of("error", "El usuario o documento ya estÃ¡ registrado"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -129,13 +145,13 @@ public class UsuarioController {
         java.util.List<String> campos = ex.getBindingResult().getFieldErrors().stream()
             .map(error -> error.getField()).distinct().sorted().toList();
         return ResponseEntity.badRequest().body(java.util.Map.of(
-            "error", "Datos inválidos para crear la cuenta",
+            "error", "Datos invÃ¡lidos para crear la cuenta",
             "campos", campos));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<java.util.Map<String, String>> rolInvalido(ResponseStatusException ex) {
         return ResponseEntity.status(ex.getStatusCode())
-            .body(java.util.Map.of("error", ex.getReason() == null ? "Solicitud inválida" : ex.getReason()));
+            .body(java.util.Map.of("error", ex.getReason() == null ? "Solicitud invÃ¡lida" : ex.getReason()));
     }
 }

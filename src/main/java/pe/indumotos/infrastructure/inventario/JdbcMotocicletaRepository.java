@@ -113,11 +113,15 @@ public class JdbcMotocicletaRepository implements MotocicletaRepository {
         paginaParametros.add(filtro.tamano());
         paginaParametros.add((long) filtro.pagina() * filtro.tamano());
         List<MotocicletaResumen> items = jdbc.query(
-            "SELECT m.id_motocicleta, m.marca, m.modelo, m.color, m.chasis_completo " +
-            "FROM motocicleta m" + where + " ORDER BY m.id_motocicleta ASC LIMIT ? OFFSET ?",
+            "SELECT m.id_motocicleta, m.marca, m.modelo, m.color, m.chasis_completo, " +
+            "m.id_llegada, l.numero_guia " +
+            "FROM motocicleta m LEFT JOIN llegada l ON l.id_llegada = m.id_llegada" + where +
+            " ORDER BY m.id_motocicleta DESC LIMIT ? OFFSET ?",
             (rs, rowNum) -> new MotocicletaResumen(rs.getLong("id_motocicleta"),
                 rs.getString("marca"), rs.getString("modelo"), rs.getString("color"),
-                ocultarChasis(rs.getString("chasis_completo"))), paginaParametros.toArray());
+                ocultarChasis(rs.getString("chasis_completo")),
+                rs.getObject("id_llegada", Long.class), rs.getString("numero_guia")),
+            paginaParametros.toArray());
         int totalPaginas = totalElementos == 0 ? 0
             : (int) Math.ceil((double) totalElementos / filtro.tamano());
         return new PaginaMotocicletas(items, filtro.pagina(), filtro.tamano(), totalElementos,
@@ -136,6 +140,15 @@ public class JdbcMotocicletaRepository implements MotocicletaRepository {
                 condiciones.add("UPPER(BTRIM(m.chasis_completo)) = UPPER(?)");
             }
             parametros.add(filtro.chasis());
+        }
+        if (filtro.llegadaId() != null) {
+            condiciones.add("m.id_llegada = ?");
+            parametros.add(filtro.llegadaId());
+        }
+        if (filtro.ubicacionId() != null) {
+            condiciones.add("EXISTS (SELECT 1 FROM motocicleta_ubicacion_actual a " +
+                "WHERE a.id_motocicleta = m.id_motocicleta AND a.id_ubicacion = ?)");
+            parametros.add(filtro.ubicacionId());
         }
         return condiciones.isEmpty() ? "" : " WHERE " + String.join(" AND ", condiciones);
     }

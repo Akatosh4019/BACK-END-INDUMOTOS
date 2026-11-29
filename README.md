@@ -48,3 +48,29 @@ Cualquier cuenta activa puede consultar GET /api/v1/auth/perfil con su token. PU
 ## Sede del personal
 
 Al crear una cuenta de Comercial o Facturación, Administración puede enviar tiendaId junto con los datos del usuario. La API valida que sea una tienda activa y guarda cuenta y asignación en una sola transacción. Las cuentas existentes mantienen su asignación; Administración también puede cambiarla con PUT /api/v1/usuarios/{id}/tienda. El panel Modo compañía se retiró de la web, pero las API y tablas previas permanecen para compatibilidad.
+
+## Catálogo: modelos, tipos y ficha técnica (V40)
+
+Base para la vitrina de tienda. Todo es aditivo: los modelos existentes conservan sus datos y los campos nuevos quedan vacíos hasta completarlos.
+
+- **Motorización y tipo.** Cada modelo puede ser `COMBUSTION` o `ELECTRICA` y pertenecer a un **tipo de moto**. Los tipos se administran en la tabla `catalogo_tipo`. La migración carga una lista sugerida: Lineal, Scooter, Todo terreno, Deportiva, Semiautomática y Trimoto.
+- **Ficha técnica.**
+  - Combustión: cilindrada (cc) y rendimiento (km/gal).
+  - Eléctrica: potencia (W), autonomía (km), batería y tiempo de carga (h).
+  - Ambas: potencia (HP), transmisión, frenos, garantía, destacado y orden.
+  - La base rechaza mezclar datos de una motorización con la otra, y cada cambio queda en `bitacora_cambio` (entidad `catalogo_ficha`).
+- **Colores y fotos.** Cada color del modelo puede tener una muestra `#RRGGBB`. La imagen existente del modelo sigue siendo la portada, y además hay una galería de hasta 6 fotos JPG o PNG (3 MB, entre 200 y 5000 px por lado), opcionalmente asociadas a un color.
+- **Permisos.** Se agregan el permiso de solo lectura `CATALOGO_VER` (Admin, Comercial, Vitrina) y el rol `VITRINA` para la pantalla de tienda. Una cuenta Vitrina puede tener una tienda asignada, igual que Comercial y Facturación.
+
+| Método y ruta | Permiso | Uso |
+|---|---|---|
+| `GET /api/v1/catalogo-tipos` | `CATALOGO_GESTIONAR` o `CATALOGO_VER` | Tipos activos; `?incluirInactivos=true` solo para la administración |
+| `POST /api/v1/catalogo-tipos` · `PUT /api/v1/catalogo-tipos/{id}` | `CATALOGO_GESTIONAR` | Crear o editar un tipo (`nombre`, `icono`, `orden`, `activo`) |
+| `GET /api/v1/catalogo-modelos/{id}` | `CATALOGO_GESTIONAR` | Detalle: ficha técnica, colores con muestra y fotos |
+| `PUT /api/v1/catalogo-modelos/{id}/ficha` | `CATALOGO_GESTIONAR` | Guardar la ficha técnica |
+| `PUT /api/v1/catalogo-modelos/{id}/colores` | `CATALOGO_GESTIONAR` | Guardar la muestra de un color (`color`, `colorHex`) |
+| `GET /api/v1/catalogo-modelos/{id}/fotos` · `GET …/fotos/{fotoId}` | `CATALOGO_GESTIONAR` | Lista de fotos y contenido de una foto |
+| `POST /api/v1/catalogo-modelos/{id}/fotos` (multipart `imagen`, `color` opcional) | `CATALOGO_GESTIONAR` | Subir una foto |
+| `PUT /api/v1/catalogo-modelos/{id}/fotos/orden` · `DELETE …/fotos/{fotoId}` | `CATALOGO_GESTIONAR` | Reordenar o eliminar fotos |
+
+La consulta pública de la vitrina (modelos activos y disponibilidad por tienda) llega en una fase posterior.

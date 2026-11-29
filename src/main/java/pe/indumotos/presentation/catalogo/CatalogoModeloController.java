@@ -1,8 +1,6 @@
 package pe.indumotos.presentation.catalogo;
 
-import java.io.ByteArrayInputStream;
 import java.util.List;
-import javax.imageio.ImageIO;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,12 +15,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.application.catalogo.ValidadorImagen;
 
 @RestController
 @RequestMapping("/api/v1/catalogo-modelos")
 public class CatalogoModeloController {
     public record Modelo(long id, String marca, String modelo, String descripcion,
-        boolean activo, boolean tieneImagen, String[] colores) {}
+        boolean activo, boolean tieneImagen, String[] colores, String motorizacion, Long idTipo,
+        String tipoNombre, boolean destacado, int fotos) {}
     private final JdbcTemplate jdbc;
 
     public CatalogoModeloController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -31,13 +31,17 @@ public class CatalogoModeloController {
     public List<Modelo> listar() {
         return jdbc.query("SELECT m.id_modelo,m.marca,m.modelo,m.descripcion,m.activo," +
             "m.imagen_contenido IS NOT NULL AS tiene_imagen," +
-            "array_agg(DISTINCT c.color ORDER BY c.color) AS colores " +
+            "array_agg(DISTINCT c.color ORDER BY c.color) AS colores," +
+            "m.motorizacion,m.id_tipo,t.nombre,m.destacado," +
+            "(SELECT count(*) FROM catalogo_modelo_foto f WHERE f.id_modelo=m.id_modelo) AS fotos " +
             "FROM catalogo_modelo m JOIN catalogo_motocicleta c " +
             "ON lower(btrim(c.marca))=lower(btrim(m.marca)) " +
             "AND lower(btrim(c.modelo))=lower(btrim(m.modelo)) " +
-            "GROUP BY m.id_modelo ORDER BY m.marca,m.modelo",
+            "LEFT JOIN catalogo_tipo t ON t.id_tipo=m.id_tipo " +
+            "GROUP BY m.id_modelo,t.nombre ORDER BY m.marca,m.modelo",
             (rs,n) -> new Modelo(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),
-                rs.getBoolean(5),rs.getBoolean(6),(String[]) rs.getArray(7).getArray()));
+                rs.getBoolean(5),rs.getBoolean(6),(String[]) rs.getArray(7).getArray(),
+                rs.getString(8),rs.getObject(9,Long.class),rs.getString(10),rs.getBoolean(11),rs.getInt(12)));
     }
 
     @GetMapping("/{id}/imagen")
@@ -64,15 +68,8 @@ public class CatalogoModeloController {
         String mime = null;
         if (imagen != null && !imagen.isEmpty()) {
             mime = imagen.getContentType();
-            if (!"image/jpeg".equals(mime) && !"image/png".equals(mime))
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usa una imagen JPG o PNG");
-            if (imagen.getSize() > 3 * 1024 * 1024)
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La imagen debe pesar como máximo 3 MB");
             contenido = imagen.getBytes();
-            var lectura = ImageIO.read(new ByteArrayInputStream(contenido));
-            if (lectura == null || lectura.getWidth() < 200 || lectura.getHeight() < 200
-                || lectura.getWidth() > 5000 || lectura.getHeight() > 5000)
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La imagen no es legible o tiene dimensiones inválidas");
+            ValidadorImagen.validar(mime, imagen.getSize(), contenido);
         }
         jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor.getName());
         int cambios = jdbc.update("UPDATE catalogo_modelo SET descripcion=?,activo=?," +

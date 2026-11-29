@@ -65,18 +65,7 @@ public class DisponibilidadService {
                 rs.getString(17),rs.getObject(18,OffsetDateTime.class),rs.getString(19),
                 rs.getObject(20,OffsetDateTime.class),rs.getString(21)),id);
         if(lista.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Moto no encontrada");
-        var resultado=derivar(lista.getFirst());
-        if (resultado.puedeOfrecerse()) {
-            var compromisos=jdbc.query("SELECT s.creada_en,u.nombre_usuario FROM solicitud_venta s JOIN usuario u ON u.id_usuario=s.id_solicitante " +
-                "WHERE s.id_motocicleta=? AND s.estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')",
-                (rs,n)->new Evento("ASIGNADA","Comprometida en una solicitud de venta",rs.getString(2),rs.getObject(1,OffsetDateTime.class)),id);
-            if(!compromisos.isEmpty()) {
-                var e=compromisos.getFirst();
-                return new Unidad(resultado.id(),resultado.chasis(),resultado.marca(),resultado.modelo(),resultado.color(),resultado.ubicacion(),
-                    "ASIGNADA",e.motivo(),e.fecha(),e.registrador(),false);
-            }
-        }
-        return resultado;
+        return derivar(lista.getFirst());
     }
 
     /**

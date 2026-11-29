@@ -15,7 +15,7 @@ public class ComercialService {
     public record Opcion(String marca,String modelo,String color) {}
     public record Moto(long id,String marca,String modelo,String color,String chasis,String numeroMotor,
         String dua,String itemDua,String ubicacion,String preparacion,String disponibilidad,
-        String motivo,boolean puedeSolicitar,OffsetDateTime actualizadoEn) {}
+        String motivo,boolean puedeSolicitar,boolean solicitudPropiaActiva,OffsetDateTime actualizadoEn) {}
     public record Solicitud(long id,long motocicletaId,String solicitante,String responsable,String estado,
         boolean requiereArmado,String observacion,OffsetDateTime creadaEn,OffsetDateTime actualizadaEn,Moto moto) {}
     public record Evento(String estado,String motivo,String actor,OffsetDateTime fecha) {}
@@ -32,7 +32,7 @@ public class ComercialService {
         return jdbc.query("SELECT DISTINCT marca,modelo,color FROM motocicleta ORDER BY marca,modelo,color",
             (rs,n)->new Opcion(rs.getString(1),rs.getString(2),rs.getString(3)));
     }
-    public Pagina<Moto> buscar(String marca,String modelo,String color,String chasis,int pagina) {
+    public Pagina<Moto> buscar(String marca,String modelo,String color,String chasis,int pagina,String actor) {
         pagina(pagina);
         String ma=limpiar(marca),mo=limpiar(modelo),co=limpiar(color),ch=limpiar(chasis);
         if(ma.isEmpty() && mo.isEmpty() && co.isEmpty() && ch.isEmpty())
@@ -46,25 +46,26 @@ public class ComercialService {
         var parametros=new ArrayList<Object>(Arrays.asList(args));parametros.add((long)pagina*10);
         var ids=jdbc.query("SELECT id_motocicleta"+where+" ORDER BY marca,modelo,chasis_completo LIMIT 10 OFFSET ?",
             (rs,n)->rs.getLong(1),parametros.toArray());
-        return new Pagina<>(ids.stream().map(this::moto).toList(),pagina,total);
+        return new Pagina<>(ids.stream().map(id->moto(id,actor)).toList(),pagina,total);
     }
-    public Moto moto(long id) {
+    public Moto moto(long id,String actor) {
         var d=disponibilidad.consultar(id);
         var datos=jdbc.queryForObject("SELECT numero_motor,dua,item_dua FROM motocicleta WHERE id_motocicleta=?",
             (rs,n)->new String[]{rs.getString(1),rs.getString(2),rs.getString(3)},id);
         String prep=jdbc.query("SELECT estado FROM preparacion_motocicleta_evento WHERE id_motocicleta=? ORDER BY id_evento DESC LIMIT 1",
             (rs,n)->rs.getString(1),id).stream().findFirst().orElse("SIN_CONFIRMAR");
         return new Moto(id,d.marca(),d.modelo(),d.color(),d.chasis(),datos[0],datos[1],datos[2],
-            d.ubicacion(),prep,d.estado(),d.motivo(),d.puedeOfrecerse(),d.actualizadoEn());
+            d.ubicacion(),prep,d.estado(),d.motivo(),d.puedeOfrecerse(),tieneSolicitudActiva(id,cuenta(actor).id()),d.actualizadoEn());
     }
     @Transactional
     public Solicitud crear(long motoId,boolean requiereArmado,String observacion,String actor) {
-        bloquearMoto(motoId);var cuenta=cuenta(actor);var m=moto(motoId);
+        bloquearMoto(motoId);var cuenta=cuenta(actor);var m=moto(motoId,actor);
         if(!m.puedeSolicitar()) throw error(HttpStatus.CONFLICT,"La moto ya no está disponible. Actualiza la búsqueda.");
+        if(m.solicitudPropiaActiva()) throw error(HttpStatus.CONFLICT,"Ya tienes una solicitud activa para esta moto. Revisa Mis solicitudes.");
         String nota=texto(observacion,false);
         long id=jdbc.queryForObject("INSERT INTO solicitud_venta(id_motocicleta,id_solicitante,requiere_armado,observacion) VALUES(?,?,?,?) RETURNING id_solicitud",
             Long.class,motoId,cuenta.id(),requiereArmado,nota);
-        evento(id,"PENDIENTE","Solicitud enviada; unidad comprometida hasta su cancelación o cierre.",cuenta.id());
+        evento(id,"PENDIENTE","Solicitud enviada a Facturación; no modifica la disponibilidad de la moto.",cuenta.id());
         return detalle(id,actor);
     }
     public Pagina<Solicitud> listar(String vista,String estado,int pagina,String actor) {
@@ -84,7 +85,7 @@ public class ComercialService {
         return jdbc.queryForObject("SELECT s.id_solicitud,s.id_motocicleta,u.nombre_usuario,r.nombre_usuario,s.estado,s.requiere_armado,s.observacion,s.creada_en,s.actualizada_en " +
             "FROM solicitud_venta s JOIN usuario u ON u.id_usuario=s.id_solicitante LEFT JOIN usuario r ON r.id_usuario=s.id_responsable WHERE s.id_solicitud=?",
             (rs,n)->new Solicitud(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getBoolean(6),rs.getString(7),
-                rs.getObject(8,OffsetDateTime.class),rs.getObject(9,OffsetDateTime.class),moto(rs.getLong(2))),id);
+                rs.getObject(8,OffsetDateTime.class),rs.getObject(9,OffsetDateTime.class),moto(rs.getLong(2),actor)),id);
     }
     public List<Evento> historial(long id,String actor) {
         verificarAcceso(id,actor);
@@ -130,8 +131,11 @@ public class ComercialService {
     public Solicitud vender(long id,Long tiendaId,String pago,String comprobante,BigDecimal importe,String actor) {
         if(!permisos.permitido(actor,"VENTAS_REGISTRAR"))throw error(HttpStatus.FORBIDDEN,"No puedes registrar ventas.");
         var s=bloquear(id);if(!s.estado().equals("EN_ATENCION"))throw error(HttpStatus.CONFLICT,"La solicitud debe estar en atención.");
-        ventas.registrar(actor,tiendaId,s.motoId(),pago,comprobante,importe);
+        ventas.registrarDesdeSolicitud(actor,tiendaId,s.motoId(),pago,comprobante,importe,id);
         return detalle(id,actor);
+    }
+    private boolean tieneSolicitudActiva(long motoId,long solicitanteId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM solicitud_venta WHERE id_motocicleta=? AND id_solicitante=? AND estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA'))",Boolean.class,motoId,solicitanteId));
     }
     private void cambiar(Cabecera s,String estado,String motivo,long actor) {
         jdbc.update("UPDATE solicitud_venta SET estado=?,actualizada_en=CURRENT_TIMESTAMP WHERE id_solicitud=?",estado,s.id());evento(s.id(),estado,motivo,actor);

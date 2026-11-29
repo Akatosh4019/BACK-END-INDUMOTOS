@@ -39,20 +39,25 @@ class ComercialPostgresTest {
         });
     }
     @Test void filtrosYPreparacionNoInventada(){caso(id->{
-        var r=servicio.buscar("RONCO","CITY","GRIS","",0);assertEquals(1,r.totalElementos());
+        var r=servicio.buscar("RONCO","CITY","GRIS","",0,"sixto");assertEquals(1,r.totalElementos());
         assertEquals(id,r.items().getFirst().id());assertEquals("SIN_CONFIRMAR",r.items().getFirst().preparacion());
-        assertEquals(1,servicio.buscar("","","","1234",0).totalElementos());
-        assertEquals(0,servicio.buscar("","","","9999",0).totalElementos());
-        assertThrows(ResponseStatusException.class,()->servicio.buscar("","","","",0));
+        assertEquals(1,servicio.buscar("","","","1234",0,"sixto").totalElementos());
+        assertEquals(0,servicio.buscar("","","","9999",0,"sixto").totalElementos());
+        assertThrows(ResponseStatusException.class,()->servicio.buscar("","","","",0,"sixto"));
     });}
-    @Test void comprometeUnidadYBloqueaDuplicados(){caso(id->{
-        servicio.crear(id,false,"Cliente interesado","sixto");
-        assertFalse(disponibilidad.consultar(id).puedeOfrecerse());
-        assertThrows(ResponseStatusException.class,()->servicio.crear(id,false,"","otro"));
-        assertNull(new JdbcAsignacionRepository(jdbc).candidata(id));
+    @Test void solicitudNoReservaInventarioYEvitaDuplicadosPropios(){caso(id->{
+        var primera=servicio.crear(id,false,"Cliente interesado","sixto");
+        assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+        assertTrue(servicio.buscar("RONCO","","","",0,"sixto").items().getFirst().solicitudPropiaActiva());
+        assertFalse(servicio.buscar("RONCO","","","",0,"otro").items().getFirst().solicitudPropiaActiva());
+        assertThrows(ResponseStatusException.class,()->servicio.crear(id,false,"","sixto"));
+        servicio.crear(id,false,"Otro cliente","otro");
+        assertNotNull(new JdbcAsignacionRepository(jdbc).candidata(id));
         long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
-        assertEquals(0,new VentasService(jdbc).stock("admin",tienda,0).totalElementos());
-        assertEquals(0,new VentasService(jdbc).compania().stream().filter(t->t.id()==tienda).findFirst().orElseThrow().disponibles());
+        assertEquals(1,new VentasService(jdbc).stock("admin",tienda,0).totalElementos());
+        assertEquals(1,new VentasService(jdbc).compania().stream().filter(t->t.id()==tienda).findFirst().orElseThrow().disponibles());
+        servicio.cancelar(primera.id(),"Cliente desistió","sixto");
+        servicio.crear(id,false,"Cliente nuevo","sixto");
     });}
     @Test void protegePedidosPropiosYCancelaConHistorial(){caso(id->{
         var s=servicio.crear(id,false,"","sixto");
@@ -66,7 +71,7 @@ class ComercialPostgresTest {
         var s=servicio.crear(id,true,"Armar","sixto");
         servicio.atender(s.id(),"ATENDER","Revisando","admin");
         assertEquals("CANCELACION_SOLICITADA",servicio.cancelar(s.id(),"Cliente cambió de modelo","sixto").estado());
-        assertFalse(disponibilidad.consultar(id).puedeOfrecerse());
+        assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
         assertThrows(ResponseStatusException.class,()->servicio.preparar(s.id(),"ARMADA","Lista","moises"));
         servicio.atender(s.id(),"ACEPTAR_CANCELACION","Trabajo detenido","admin");assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
     });}
@@ -77,10 +82,14 @@ class ComercialPostgresTest {
         assertTrue(servicio.historial(s.id(),"sixto").stream().anyMatch(e->e.actor().equals("moises")&&e.estado().equals("ARMADA")));
     });}
     @Test void ventaCierraPedidoYNoVuelveAOfrecerse(){caso(id->{
+        var otra=servicio.crear(id,false,"","otro");
         var s=servicio.crear(id,false,"","sixto");servicio.atender(s.id(),"ATENDER","Verificado","admin");
         long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
         assertEquals("VENDIDA",servicio.vender(s.id(),tienda,"PAGO-PRUEBA","BOLETA-PRUEBA",new BigDecimal("100.00"),"admin").estado());
         assertEquals("VENDIDA",disponibilidad.consultar(id).estado());
+        assertEquals("RECHAZADA",servicio.detalle(otra.id(),"otro").estado());
+        assertThrows(ResponseStatusException.class,()->servicio.crear(id,false,"","otro"));
+        assertThrows(ResponseStatusException.class,()->servicio.vender(s.id(),tienda,"PAGO-2","BOLETA-2",new BigDecimal("100.00"),"admin"));
         assertThrows(ResponseStatusException.class,()->servicio.cancelar(s.id(),"Error","sixto"));
     });}
 }

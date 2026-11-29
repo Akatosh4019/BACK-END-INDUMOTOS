@@ -37,7 +37,6 @@ public class JdbcAsignacionRepository implements AsignacionRepository {
         return jdbc.query("SELECT m.id_motocicleta,m.chasis_completo,m.marca,m.modelo,m.color FROM motocicleta m " +
             "WHERE m.id_motocicleta=? AND NOT EXISTS(SELECT 1 FROM solicitud_ensamblaje_unidad a " +
             "WHERE a.id_motocicleta=m.id_motocicleta AND a.retirada_en IS NULL) " +
-            "AND NOT EXISTS(SELECT 1 FROM solicitud_venta sv WHERE sv.id_motocicleta=m.id_motocicleta AND sv.estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')) " +
             "AND NOT EXISTS(SELECT 1 FROM venta_motocicleta v WHERE v.id_motocicleta=m.id_motocicleta) " +
             "AND coalesce((SELECT x.estado FROM disponibilidad_evento x WHERE x.id_motocicleta=m.id_motocicleta " +
             "ORDER BY x.id_evento DESC LIMIT 1),'HABILITADA') <> 'BLOQUEADA'",
@@ -50,7 +49,6 @@ public class JdbcAsignacionRepository implements AsignacionRepository {
         return jdbc.query("SELECT m.id_motocicleta,m.chasis_completo,m.marca,m.modelo,m.color FROM motocicleta m " +
             "WHERE upper(m.chasis_completo) LIKE upper(?) AND NOT EXISTS(SELECT 1 FROM solicitud_ensamblaje_unidad a " +
             "WHERE a.id_motocicleta=m.id_motocicleta AND a.retirada_en IS NULL) " +
-            "AND NOT EXISTS(SELECT 1 FROM solicitud_venta sv WHERE sv.id_motocicleta=m.id_motocicleta AND sv.estado IN ('PENDIENTE','EN_ATENCION','CANCELACION_SOLICITADA')) " +
             "AND NOT EXISTS(SELECT 1 FROM venta_motocicleta v WHERE v.id_motocicleta=m.id_motocicleta) " +
             "AND coalesce((SELECT x.estado FROM disponibilidad_evento x WHERE x.id_motocicleta=m.id_motocicleta " +
             "ORDER BY x.id_evento DESC LIMIT 1),'HABILITADA') <> 'BLOQUEADA' " +

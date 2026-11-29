@@ -21,8 +21,8 @@ public class ComercialController {
     @GetMapping("/opciones") public List<ComercialService.Opcion> opciones() {return servicio.opciones();}
     @GetMapping("/motos") public ComercialService.Pagina<ComercialService.Moto> buscar(
         @RequestParam(defaultValue="") String marca,@RequestParam(defaultValue="") String modelo,
-        @RequestParam(defaultValue="") String color,@RequestParam(defaultValue="") String chasis,@RequestParam(defaultValue="0") int pagina) {
-        return servicio.buscar(marca,modelo,color,chasis,pagina);
+        @RequestParam(defaultValue="") String color,@RequestParam(defaultValue="") String chasis,@RequestParam(defaultValue="0") int pagina,Authentication a) {
+        return servicio.buscar(marca,modelo,color,chasis,pagina,a.getName());
     }
     @PostMapping("/solicitudes") public ResponseEntity<ComercialService.Solicitud> crear(@RequestBody Nueva datos,Authentication a) {
         return ResponseEntity.status(201).body(servicio.crear(datos.motocicletaId(),datos.requiereArmado(),datos.observacion(),a.getName()));

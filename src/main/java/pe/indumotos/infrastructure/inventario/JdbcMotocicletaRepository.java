@@ -28,7 +28,7 @@ public class JdbcMotocicletaRepository implements MotocicletaRepository {
             "SELECT EXISTS(SELECT 1 FROM catalogo_motocicleta c JOIN catalogo_modelo m " +
             "ON lower(btrim(m.marca))=lower(btrim(c.marca)) AND lower(btrim(m.modelo))=lower(btrim(c.modelo)) " +
             "WHERE lower(btrim(c.marca))=lower(?) AND lower(btrim(c.modelo))=lower(?) " +
-            "AND lower(btrim(c.color))=lower(?) AND m.activo)",
+            "AND lower(btrim(c.color))=lower(?) AND m.activo AND c.activo)",
             Boolean.class, marca, modelo, color));
     }
 

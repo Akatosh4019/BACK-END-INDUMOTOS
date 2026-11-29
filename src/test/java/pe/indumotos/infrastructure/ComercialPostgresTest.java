@@ -14,6 +14,7 @@ import pe.indumotos.application.ComercialService;
 import pe.indumotos.application.inventario.DisponibilidadService;
 import pe.indumotos.application.seguridad.PermisoService;
 import pe.indumotos.application.ventas.VentasService;
+import pe.indumotos.application.ventas.RegistroVentasService;
 import pe.indumotos.infrastructure.seguridad.JdbcPermisoRepository;
 import pe.indumotos.infrastructure.solicitudes.JdbcAsignacionRepository;
 
@@ -116,6 +117,37 @@ class ComercialPostgresTest {
         var p=servicio.pedirArmado(id,mecanico,"Para cliente","admin");assertEquals("PENDIENTE",p.estado());assertNotNull(p.fecha());
         assertThrows(ResponseStatusException.class,()->servicio.pedirArmado(id,mecanico,"","admin"));
         assertTrue(disponibilidad.consultar(id).puedeOfrecerse());assertEquals("EN_CAJA",servicio.moto(id,"admin").preparacion());
+    });}
+
+    private RegistroVentasService registroVentas(){return new RegistroVentasService(jdbc,new VentasService(jdbc),new PermisoService(new JdbcPermisoRepository(jdbc)));}
+    private RegistroVentasService.Datos datosVenta(String estado,String cliente){return new RegistroVentasService.Datos("EB01-PRUEBA","",estado,"","2026-01-01",cliente,new BigDecimal("7000.00"),"EFECTIVO","","999888777","SIXTO","PENDIENTE_RECOJO","","PENDIENTE");}
+    private RegistroVentasService.Entrada entradaVenta(long moto,UUID clave,RegistroVentasService.Datos datos,boolean verificado){long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);return new RegistroVentasService.Entrada(clave,moto,null,tienda,datos,verificado);}
+    @Test void registroExcelGuardaOpcionalesVaciosYNoVendeEnProceso(){caso(id->{
+        var servicio=registroVentas();UUID clave=UUID.randomUUID();var entrada=entradaVenta(id,clave,datosVenta("EN_PROCESO","Cliente ficticio"),false);
+        var r=servicio.guardar(null,entrada,"admin");assertNull(r.ventaId());assertEquals("",r.datos().detalle());assertEquals("",r.datos().regalos());assertEquals("",r.datos().observacion());assertEquals("",r.datos().comprobanteActual());
+        assertEquals(1,servicio.listar("Cliente ficticio","2026-01-01","2026-01-01",0,"admin").totalElementos());
+        assertEquals(1,servicio.listar("PRUEBA00001234","","",0,"admin").totalElementos());
+        assertEquals(r.id(),servicio.guardar(null,entrada,"admin").id());assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+        assertThrows(ResponseStatusException.class,()->servicio.listar("","","",0,"sixto"));
+    });}
+    @Test void registroExcelExigeClienteTelefonoYPrecio(){caso(id->{
+        var servicio=registroVentas();assertThrows(ResponseStatusException.class,()->servicio.guardar(null,entradaVenta(id,UUID.randomUUID(),datosVenta("EN_PROCESO",""),false),"admin"));
+        var d=datosVenta("EN_PROCESO","Cliente ficticio");var sinTelefono=new RegistroVentasService.Datos(d.gar(),"",d.estadoComprobante(),"",d.fecha(),d.cliente(),d.precio(),d.formaPago(),"","",d.vendedor(),d.estadoMoto(),"",d.estadoTramite());
+        assertThrows(ResponseStatusException.class,()->servicio.guardar(null,entradaVenta(id,UUID.randomUUID(),sinTelefono,false),"admin"));
+        assertEquals(0,servicio.listar("","","",0,"admin").totalElementos());
+    });}
+    @Test void finalizarRegistroExcelExigePagoYCambiaSoloLaVenta(){caso(id->{
+        var servicio=registroVentas();var datos=datosVenta("FINALIZADO","Cliente ficticio");
+        assertThrows(ResponseStatusException.class,()->servicio.guardar(null,entradaVenta(id,UUID.randomUUID(),datos,false),"admin"));
+        var r=servicio.guardar(null,entradaVenta(id,UUID.randomUUID(),datos,true),"admin");assertNotNull(r.ventaId());assertEquals("VENDIDA",disponibilidad.consultar(id).estado());
+        assertThrows(ResponseStatusException.class,()->servicio.guardar(r.id(),entradaVenta(id,UUID.randomUUID(),datosVenta("ANULADO","Cliente ficticio"),true),"admin"));
+        assertEquals("FINALIZADO",servicio.listar("","","",0,"admin").items().getFirst().datos().estadoComprobante());
+    });}
+    @Test void registroExcelPuedeContinuarseYNoAdmiteDosActivos(){caso(id->{
+        var servicio=registroVentas();var r=servicio.guardar(null,entradaVenta(id,UUID.randomUUID(),datosVenta("EN_PROCESO","Cliente ficticio"),false),"admin");
+        var terminado=servicio.guardar(r.id(),entradaVenta(id,UUID.randomUUID(),datosVenta("FINALIZADO","Cliente corregido"),true),"admin");assertNotNull(terminado.ventaId());assertEquals("Cliente corregido",terminado.datos().cliente());
+        assertEquals(1,servicio.listar("","","",0,"admin").totalElementos());
+        assertThrows(ResponseStatusException.class,()->servicio.guardar(null,entradaVenta(id,UUID.randomUUID(),datosVenta("EN_PROCESO","Duplicado"),false),"admin"));
     });}
 
 }

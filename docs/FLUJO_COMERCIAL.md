@@ -34,6 +34,14 @@ V47 conserva la primera lectura de Facturación (usuario y fecha). El navegador 
 
 La solicitud se identifica como venta; la reposición se mantiene en Distribución con su destino y cantidades. Verificar esta moto abre el buscador con marca, modelo, color y chasis completo y ejecuta la consulta. En el detalle se copia cada valor por separado.
 
-Iniciar venta abre una pantalla de revisión de la unidad. Esta etapa no guarda datos del comprador, pagos ni nuevas ventas. La entrevista del 17 de septiembre enumera marca, modelo, color, chasis, motor, DUA e ítem para la documentación, pero no establece una lista completa de campos personales del comprador. Los campos personales y el cierre de venta quedan pendientes de definición.
+Iniciar venta abre el registro de la unidad con los campos del control de ventas proporcionado por la empresa. La identificación se completa desde el inventario y se conserva con el registro. Cliente, teléfono, fecha, vendedor, precio, forma de pago, comprobante de origen (GAR) y los tres estados son obligatorios. Solo observación, comprobante actual, regalos y detalle son opcionales. No existe un campo IT: era el icono de tipo de dato de la hoja.
 
 V48 permite preparar un pedido de armado para un mecánico activo de Ensamblaje y con permiso de preparación. Requiere unidad disponible, confirmada EN_CAJA y sin pedido activo; vuelve a validar todo al guardar. La fecha procede del servidor y los datos de identificación se toman del inventario. La asignación no modifica disponibilidad ni afirma que la moto esté armada. La bandeja individual del mecánico y el avance de este nuevo pedido quedan para la siguiente etapa; no se presentan como terminados en esta entrega.
+
+## Registro y consulta de ventas
+
+V49 añade registro_venta_comercial. Guardar EN_PROCESO conserva la disponibilidad; FINALIZADO exige la confirmación expresa del pago y comprobante verificados fuera del sistema y reutiliza todas las validaciones de VentasService. No emite comprobantes ni cobra. La anulación de una venta confirmada requiere un procedimiento separado: elegir ANULADO o ANULAR no revierte una venta existente.
+
+Vendedor y forma de pago ofrecen sugerencias filtradas al escribir y admiten texto propio. Los estados solo admiten las opciones definidas. ELECTRICA se conserva como valor del control entregado por la empresa, sin interpretarlo como trámite finalizado. GAR conserva el identificador del documento de origen; no se deduce que sea el DUA.
+
+Cada guardado aparece en una tabla paginada con búsqueda por cliente, chasis o comprobante y filtro de fechas. Facturación consulta sus propios registros; Administración puede consultar todos. Se puede continuar un registro en proceso y actualizar seguimiento después de confirmar, conservando los datos económicos confirmados. La clave de envío evita duplicar un guardado repetido y solo se permite un registro activo por unidad.

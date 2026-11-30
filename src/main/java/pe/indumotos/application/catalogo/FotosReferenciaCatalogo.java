@@ -22,7 +22,7 @@ public final class FotosReferenciaCatalogo {
         var encontrada=INDICE.stream().filter(r->igual(r.marca(),marca)&&igual(r.modelo(),modelo)&&igual(r.color(),color)).findFirst();
         if(encontrada.isEmpty())return Optional.empty();
         String archivo=encontrada.get().archivo();
-        if(!archivo.matches("moto-[0-9]{2}\\.jpg"))throw new IllegalStateException("Nombre de foto no válido");
+        if(!archivo.matches("moto-[0-9]{2}\\.(jpg|png)"))throw new IllegalStateException("Nombre de foto no válido");
         try(var stream=new ClassPathResource("catalogo/fotos/"+archivo).getInputStream()) { return Optional.of(stream.readAllBytes()); }
         catch(IOException e) { throw new IllegalStateException("No se pudo cargar la foto de referencia",e); }
     }

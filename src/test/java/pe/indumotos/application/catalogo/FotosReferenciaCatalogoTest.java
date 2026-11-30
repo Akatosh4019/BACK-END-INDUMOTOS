@@ -8,7 +8,7 @@ class FotosReferenciaCatalogoTest {
   assertEquals(24,FotosReferenciaCatalogo.referencias().size());
   for(var r:FotosReferenciaCatalogo.referencias()) {
    var bytes=FotosReferenciaCatalogo.buscar(r.marca(),r.modelo(),r.color()).orElseThrow();
-   var imagen=ImageIO.read(new ByteArrayInputStream(bytes));assertNotNull(imagen);assertEquals(640,imagen.getWidth());assertEquals(440,imagen.getHeight());
+   var imagen=ImageIO.read(new ByteArrayInputStream(bytes));assertNotNull(imagen);assertTrue(imagen.getWidth()>=500);assertTrue(imagen.getHeight()>=300);assertTrue(imagen.getColorModel().hasAlpha());assertEquals(0,(imagen.getRGB(0,0)>>>24)&255);
   }
  }
  @Test void noCruzaMarcasModelosNiColores() {

@@ -68,7 +68,7 @@ public class ComercialService {
         if(datos.isEmpty())throw error(HttpStatus.NOT_FOUND,"Moto no encontrada.");
         var m=datos.getFirst();
         return pe.indumotos.application.catalogo.FotosReferenciaCatalogo.buscar(m[0],m[1],m[2])
-            .map(bytes->new Imagen("image/jpeg",bytes)).orElseThrow(()->error(HttpStatus.NOT_FOUND,"Este modelo todavía no tiene foto."));
+            .map(bytes->new Imagen(bytes.length>0 && (bytes[0]&0xff)==0x89?"image/png":"image/jpeg",bytes)).orElseThrow(()->error(HttpStatus.NOT_FOUND,"Este modelo todavía no tiene foto."));
     }
     public Pagina<Moto> buscar(String marca,String modelo,String color,String chasis,int pagina,String actor) {
         return buscar(marca,modelo,color,chasis,null,pagina,actor);

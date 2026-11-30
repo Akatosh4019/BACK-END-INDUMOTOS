@@ -20,8 +20,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.http.ResponseEntity;
-import pe.indumotos.seguridad.adapter.out.persistence.JdbcTokenRevocationRepository;
-import pe.indumotos.seguridad.adapter.out.persistence.SesionRenovableRepository;
+import pe.indumotos.seguridad.application.port.out.SesionesRenovablesPort;
+import pe.indumotos.seguridad.application.port.out.TokensRevocadosPort;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,15 +38,15 @@ public class AuthController {
     private final AuthenticationManager authentication;
     private final JwtEncoder encoder;
     private final pe.indumotos.seguridad.application.service.PermisoService permisos;
-    private final JdbcTokenRevocationRepository revocados;
+    private final TokensRevocadosPort revocados;
     private final JdbcTemplate jdbc;
-    private final SesionRenovableRepository sesiones;
+    private final SesionesRenovablesPort sesiones;
     private final boolean cookieSegura;
 
     public AuthController(AuthenticationManager authentication, JwtEncoder encoder,
         pe.indumotos.seguridad.application.service.PermisoService permisos,
-        JdbcTokenRevocationRepository revocados, JdbcTemplate jdbc,
-        SesionRenovableRepository sesiones, @Value("${AUTH_COOKIE_SECURE:true}") boolean cookieSegura) {
+        TokensRevocadosPort revocados, JdbcTemplate jdbc,
+        SesionesRenovablesPort sesiones, @Value("${AUTH_COOKIE_SECURE:true}") boolean cookieSegura) {
         this.authentication = authentication;
         this.encoder = encoder;
         this.permisos = permisos;

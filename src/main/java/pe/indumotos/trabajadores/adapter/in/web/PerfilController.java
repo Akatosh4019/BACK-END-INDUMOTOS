@@ -21,15 +21,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.trabajadores.application.service.PerfilService;
-import pe.indumotos.seguridad.adapter.out.persistence.SesionRenovableRepository;
+import pe.indumotos.seguridad.application.port.out.SesionesRenovablesPort;
 
 @RestController
 @RequestMapping("/api/v1/auth/perfil")
 public class PerfilController {
     private final PerfilService perfiles;
-    private final SesionRenovableRepository sesiones;
+    private final SesionesRenovablesPort sesiones;
 
-    public PerfilController(PerfilService perfiles, SesionRenovableRepository sesiones) {
+    public PerfilController(PerfilService perfiles, SesionesRenovablesPort sesiones) {
         this.perfiles = perfiles;
         this.sesiones = sesiones;
     }

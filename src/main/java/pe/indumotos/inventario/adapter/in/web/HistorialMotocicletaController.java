@@ -6,14 +6,14 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.inventario.application.service.ConsultarHistorialMotocicleta;
-import pe.indumotos.inventario.application.port.out.HistorialMotocicletaRepository.Pagina;
+import pe.indumotos.inventario.application.port.in.ConsultarHistorialMotocicletaUseCase;
+import pe.indumotos.inventario.application.port.in.ConsultarHistorialMotocicletaUseCase.Pagina;
 
 @RestController
 @RequestMapping("/api/v1/motocicletas/{id}/historial-integral")
 public class HistorialMotocicletaController {
-    private final ConsultarHistorialMotocicleta consulta;
-    public HistorialMotocicletaController(ConsultarHistorialMotocicleta consulta) { this.consulta = consulta; }
+    private final ConsultarHistorialMotocicletaUseCase consulta;
+    public HistorialMotocicletaController(ConsultarHistorialMotocicletaUseCase consulta) { this.consulta = consulta; }
 
     @GetMapping
     public Pagina consultar(@PathVariable long id,

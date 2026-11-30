@@ -1,5 +1,6 @@
 package pe.indumotos.trabajadores.adapter.in.web;
 
+import pe.indumotos.trabajadores.application.port.in.GestionarCuentasUseCase;
 import java.util.List;
 import java.util.Map;
 import jakarta.validation.Valid;
@@ -17,31 +18,29 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.trabajadores.application.port.out.CuentaRepository;
-import pe.indumotos.trabajadores.application.service.GestionarCuentas;
 
 /** HU-16 (desactivar/reactivar) y HU-17 (consultar cuenta, estado y permisos). */
 @RestController
 @RequestMapping("/api/v1/usuarios/{usuarioId}")
 public class CuentaController {
-    private final GestionarCuentas cuentas;
+    private final GestionarCuentasUseCase cuentas;
 
-    public CuentaController(GestionarCuentas cuentas) { this.cuentas = cuentas; }
+    public CuentaController(GestionarCuentasUseCase cuentas) { this.cuentas = cuentas; }
 
     public record CambioEstado(@NotBlank String estado, @NotBlank @Size(max = 500) String motivo) {}
 
     @GetMapping
-    public GestionarCuentas.Detalle consultar(@PathVariable long usuarioId) {
+    public GestionarCuentasUseCase.Detalle consultar(@PathVariable long usuarioId) {
         return cuentas.consultar(usuarioId);
     }
 
     @GetMapping("/estado/historial")
-    public List<CuentaRepository.EventoEstado> historial(@PathVariable long usuarioId) {
+    public List<GestionarCuentasUseCase.EventoEstado> historial(@PathVariable long usuarioId) {
         return cuentas.historial(usuarioId);
     }
 
     @PutMapping("/estado")
-    public GestionarCuentas.Detalle cambiarEstado(@PathVariable long usuarioId,
+    public GestionarCuentasUseCase.Detalle cambiarEstado(@PathVariable long usuarioId,
         @Valid @RequestBody CambioEstado cambio, Authentication actor) {
         return cuentas.cambiarEstado(usuarioId, cambio.estado(), cambio.motivo(), actor.getName());
     }

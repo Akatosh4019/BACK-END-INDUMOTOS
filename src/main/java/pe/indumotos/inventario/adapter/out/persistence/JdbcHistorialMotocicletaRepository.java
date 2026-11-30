@@ -1,5 +1,9 @@
 package pe.indumotos.inventario.adapter.out.persistence;
 
+import pe.indumotos.inventario.application.port.in.ConsultarHistorialMotocicletaUseCase.Evento;
+import pe.indumotos.inventario.application.port.in.ConsultarHistorialMotocicletaUseCase.Pagina;
+import pe.indumotos.inventario.application.port.in.ConsultarHistorialMotocicletaUseCase.Unidad;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;

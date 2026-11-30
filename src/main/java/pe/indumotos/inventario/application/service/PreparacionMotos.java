@@ -1,8 +1,9 @@
 package pe.indumotos.inventario.application.service;
 
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import pe.indumotos.inventario.application.port.in.PreparacionMotosUseCase;
+import pe.indumotos.inventario.application.port.out.PreparacionRepository;
 import pe.indumotos.inventario.domain.EtapaPreparacion;
 
 /**
@@ -14,35 +15,24 @@ import pe.indumotos.inventario.domain.EtapaPreparacion;
  * dimensiones distintas (revisión con Cristian, 28/10).</p>
  */
 @Service
-public class PreparacionMotos {
-    public static final String ARMADA = EtapaPreparacion.ARMADA;
+public class PreparacionMotos implements PreparacionMotosUseCase {
+    private final PreparacionRepository eventos;
 
-    private final JdbcTemplate jdbc;
-
-    public PreparacionMotos(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public PreparacionMotos(PreparacionRepository eventos) { this.eventos = eventos; }
 
     public static void validar(String etapa) { EtapaPreparacion.validar(etapa); }
 
-    /** Registra la etapa de una moto; {@code actorId} es el id del usuario que la confirma. */
+    @Override
     public void registrar(long motoId, String etapa, String motivo, long actorId) {
         validar(etapa);
-        jdbc.update("INSERT INTO preparacion_motocicleta_evento(id_motocicleta, estado, motivo, id_actor) VALUES (?,?,?,?)",
-            motoId, etapa, motivo, actorId);
+        eventos.registrar(motoId, etapa, motivo, actorId);
     }
 
-    /**
-     * Registra la etapa en varias motos a nombre de {@code usuario}, omitiendo las que ya están en ella
-     * para no duplicar eventos. Devuelve cuántas cambiaron.
-     */
+    @Override
     public int registrarVarias(List<Long> motoIds, String etapa, String motivo, String usuario) {
         validar(etapa);
         int cambiadas = 0;
-        for (Long motoId : motoIds)
-            cambiadas += jdbc.update("INSERT INTO preparacion_motocicleta_evento(id_motocicleta, estado, motivo, id_actor) "
-                + "SELECT ?, ?, ?, u.id_usuario FROM usuario u WHERE u.nombre_usuario=? "
-                + "AND coalesce((SELECT p.estado FROM preparacion_motocicleta_evento p WHERE p.id_motocicleta=? "
-                + "ORDER BY p.id_evento DESC LIMIT 1), '') <> ?",
-                motoId, etapa, motivo, usuario, motoId, etapa);
+        for (Long motoId : motoIds) cambiadas += eventos.registrarSiCambia(motoId, etapa, motivo, usuario);
         return cambiadas;
     }
 }

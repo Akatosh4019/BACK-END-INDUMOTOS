@@ -1,45 +1,23 @@
 package pe.indumotos.inventario.application.service;
 
+import pe.indumotos.inventario.application.port.in.RegistrarMotocicletaUseCase;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.inventario.domain.Motocicleta;
 import pe.indumotos.inventario.application.port.out.MotocicletaRepository;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 @Service
-public class RegistrarMotocicleta {
-    public static class ChasisDuplicado extends IllegalArgumentException {
-        private final long fichaExistenteId;
-
-        public ChasisDuplicado(long fichaExistenteId) {
-            super("El chasis completo ya está registrado.");
-            this.fichaExistenteId = fichaExistenteId;
-        }
-
-        public long fichaExistenteId() { return fichaExistenteId; }
-    }
-
-    public static class DatosInvalidos extends IllegalArgumentException {
-        private final Map<String, String> errores;
-
-        public DatosInvalidos(Map<String, String> errores) {
-            super("Datos inválidos para registrar la ficha");
-            this.errores = Map.copyOf(errores);
-        }
-
-        public Map<String, String> errores() { return errores; }
-    }
-
+public class RegistrarMotocicleta implements RegistrarMotocicletaUseCase {
     private final MotocicletaRepository repository;
 
     public RegistrarMotocicleta(MotocicletaRepository repository) {
         this.repository = repository;
     }
 
+    @Override
     @Transactional
     public Motocicleta ejecutar(long llegadaId, String marca, String modelo, String color,
         String chasisCompleto, String numeroMotor, String dua, String itemDua,
@@ -57,22 +35,18 @@ public class RegistrarMotocicleta {
             errores.put("creadorUsuario", "Inicia sesión para registrar la ficha.");
         if (!errores.isEmpty()) throw new DatosInvalidos(errores);
         if (!repository.existeLlegada(llegadaId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Llegada no encontrada");
+            throw ReglaNegocioException.noEncontrado("Llegada no encontrada");
         }
         repository.bloquearLlegada(llegadaId);
         if (repository.registroTerminado(llegadaId))
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El registro de esta guía ya terminó.");
+            throw ReglaNegocioException.conflicto("El registro de esta guía ya terminó.");
         String chasis = chasisCompleto.trim();
         repository.buscarIdPorChasis(chasis).ifPresent(id -> { throw new ChasisDuplicado(id); });
         if (!repository.combinacionRegistrada(marca.trim(), modelo.trim(), color.trim()))
             throw new DatosInvalidos(Map.of("modelo", "Selecciona una combinación registrada en el catálogo."));
-        try {
-            return repository.guardar(llegadaId, marca.trim(), modelo.trim(), color.trim(),
-                chasis, numeroMotor.trim(), dua.trim(), itemDua.trim(), creadorUsuario);
-        } catch (DuplicateKeyException ex) {
-            long id = repository.buscarIdPorChasis(chasis).orElseThrow(() -> ex);
-            throw new ChasisDuplicado(id);
-        }
+        // Si otra persona registra el mismo chasis a la vez, el repositorio responde ChasisDuplicado.
+        return repository.guardar(llegadaId, marca.trim(), modelo.trim(), color.trim(),
+            chasis, numeroMotor.trim(), dua.trim(), itemDua.trim(), creadorUsuario);
     }
 
     private void campoObligatorio(Map<String, String> errores, String codigo, String valor,
@@ -80,6 +54,7 @@ public class RegistrarMotocicleta {
         if (valor == null || valor.isBlank()) errores.put(codigo, mensaje);
     }
 
+    @Override
     public Motocicleta consultar(long id) {
         return repository.buscarPorId(id);
     }

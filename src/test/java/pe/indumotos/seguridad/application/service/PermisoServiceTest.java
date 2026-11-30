@@ -5,12 +5,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.seguridad.application.port.out.PermisoRepository;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class PermisoServiceTest {
     private final Memoria repository = new Memoria();
-    private final PermisoService service = new PermisoService(repository);
+    private final PermisoService service = new PermisoService(repository, actor -> {});
 
     @Test
     void rolVigenteYExcepcionesSeAplicanEnCadaConsulta() {
@@ -41,7 +41,7 @@ class PermisoServiceTest {
         assertTrue(service.consultarPropios("admin").permisos().stream()
             .anyMatch(p -> p.codigo().equals("PERMISOS_ASIGNAR") && p.permitido()));
         assertFalse(service.permitido("admin", "PERMISO_INEXISTENTE"));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> service.guardarExcepcion(1, "USUARIOS_CREAR", "DENEGAR"));
         assertTrue(service.permitido("admin", "USUARIOS_CREAR"));
         repository.activo = false;
@@ -52,24 +52,24 @@ class PermisoServiceTest {
     void soloAdministracionPuedeGestionarCatalogoAunqueSeIntenteAsignarExcepcion() {
         assertTrue(service.permitido("admin", "CATALOGO_GESTIONAR"));
         assertFalse(service.permitido("miguel", "CATALOGO_GESTIONAR"));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> service.guardarExcepcion(2, "CATALOGO_GESTIONAR", "PERMITIR"));
     }
 
     @Test
     void privilegiosAdministrativosNoSeConcedenAUnRolOperativo() {
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> service.guardarExcepcion(2, "USUARIOS_CREAR", "PERMITIR"));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> service.guardarExcepcion(2, "PERMISOS_ASIGNAR", "PERMITIR"));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> service.cambiarRol(2, "INEXISTENTE"));
     }
 
     @Test
     void laCuentaVitrinaNoRecibeOtrosPermisosNiPorExcepcion() {
         assertTrue(service.permitido("vitrina", "CATALOGO_VER"));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> service.guardarExcepcion(3, "INVENTARIO_CONSULTAR", "PERMITIR"));
         assertFalse(service.permitido("vitrina", "INVENTARIO_CONSULTAR"));
         // Aunque llegara un dato viejo con la excepción guardada, no se concede.
@@ -80,7 +80,7 @@ class PermisoServiceTest {
     @Test
     void reportesSoloParaAdministracionTambienPorExcepcion() {
         assertTrue(service.permitido("admin", "REPORTES_CONSULTAR"));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> service.guardarExcepcion(2, "REPORTES_CONSULTAR", "PERMITIR"));
         assertFalse(service.permitido("miguel", "REPORTES_CONSULTAR"));
     }
@@ -88,9 +88,9 @@ class PermisoServiceTest {
     @Test
     void noSeCambiaElRolSiLasSedesNoCumplenLasReglasDelNuevo() {
         // miguel trabaja en un almacén: no puede pasar a Vitrina ni a Comercial (solo tiendas).
-        var error = assertThrows(ResponseStatusException.class, () -> service.cambiarRol(2, "VITRINA"));
-        assertTrue(error.getReason().contains("solo puede trabajar en una tienda"));
-        assertThrows(ResponseStatusException.class, () -> service.cambiarRol(2, "COMERCIAL"));
+        var error = assertThrows(ReglaNegocioException.class, () -> service.cambiarRol(2, "VITRINA"));
+        assertTrue(error.getMessage().contains("solo puede trabajar en una tienda"));
+        assertThrows(ReglaNegocioException.class, () -> service.cambiarRol(2, "COMERCIAL"));
         assertEquals("INVENTARIOS", service.consultar(2).rolCodigo());
         service.cambiarRol(2, "ALMACEN");
         assertEquals("ALMACEN", service.consultar(2).rolCodigo());

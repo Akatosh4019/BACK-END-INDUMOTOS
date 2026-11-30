@@ -1,5 +1,7 @@
 package pe.indumotos.trabajadores.application.service;
 
+import pe.indumotos.trabajadores.application.port.in.GestionarCuentasUseCase.EventoEstado;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,10 +17,10 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.seguridad.application.service.PermisoService;
 import pe.indumotos.trabajadores.application.port.out.CuentaRepository;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.shared.domain.ReglaNegocioException.Motivo;
 
 class GestionarCuentasTest {
     private final Memoria repositorio = new Memoria();
@@ -48,10 +50,10 @@ class GestionarCuentasTest {
 
     @Test
     void cuentaInexistenteDevuelve404() {
-        var error = assertThrows(ResponseStatusException.class, () -> servicio.consultar(99));
-        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
-        assertEquals(HttpStatus.NOT_FOUND,
-            assertThrows(ResponseStatusException.class, () -> servicio.historial(99)).getStatusCode());
+        var error = assertThrows(ReglaNegocioException.class, () -> servicio.consultar(99));
+        assertEquals(Motivo.NO_ENCONTRADO, error.motivo());
+        assertEquals(Motivo.NO_ENCONTRADO,
+            assertThrows(ReglaNegocioException.class, () -> servicio.historial(99)).motivo());
     }
 
     @Test
@@ -74,10 +76,10 @@ class GestionarCuentasTest {
     @Test
     void noSePuedeDesactivarLaPropiaCuenta() {
         repositorio.agregar(3, "admin2", "ADMIN", "ACTIVO");
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.cambiarEstado(1, "INACTIVO", "Prueba", "admin"));
-        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
-        assertTrue(error.getReason().contains("propia"));
+        assertEquals(Motivo.CONFLICTO, error.motivo());
+        assertTrue(error.getMessage().contains("propia"));
     }
 
     @Test
@@ -89,26 +91,26 @@ class GestionarCuentasTest {
 
         // Queda solo "admin": otra cuenta con permiso delegado no puede dejar el sistema sin administración.
         repositorio.agregar(5, "jefe", "INVENTARIOS", "ACTIVO");
-        var ultimo = assertThrows(ResponseStatusException.class,
+        var ultimo = assertThrows(ReglaNegocioException.class,
             () -> servicio.cambiarEstado(1, "INACTIVO", "Rotación", "jefe"));
-        assertEquals(HttpStatus.CONFLICT, ultimo.getStatusCode());
-        assertEquals("Debe quedar al menos un administrador activo", ultimo.getReason());
+        assertEquals(Motivo.CONFLICTO, ultimo.motivo());
+        assertEquals("Debe quedar al menos un administrador activo", ultimo.getMessage());
         assertEquals("ACTIVO", repositorio.buscar(1).estado());
     }
 
     @Test
     void rechazaMismoEstadoMotivoVacioEstadoInvalidoYActorInactivo() {
-        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-            () -> servicio.cambiarEstado(2, "ACTIVO", "Sin cambio", "admin")).getStatusCode());
-        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
-            () -> servicio.cambiarEstado(2, "INACTIVO", "   ", "admin")).getStatusCode());
-        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
-            () -> servicio.cambiarEstado(2, "BORRADO", "Motivo", "admin")).getStatusCode());
-        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
-            () -> servicio.cambiarEstado(2, "INACTIVO", "x".repeat(501), "admin")).getStatusCode());
+        assertEquals(Motivo.CONFLICTO, assertThrows(ReglaNegocioException.class,
+            () -> servicio.cambiarEstado(2, "ACTIVO", "Sin cambio", "admin")).motivo());
+        assertEquals(Motivo.INVALIDO, assertThrows(ReglaNegocioException.class,
+            () -> servicio.cambiarEstado(2, "INACTIVO", "   ", "admin")).motivo());
+        assertEquals(Motivo.INVALIDO, assertThrows(ReglaNegocioException.class,
+            () -> servicio.cambiarEstado(2, "BORRADO", "Motivo", "admin")).motivo());
+        assertEquals(Motivo.INVALIDO, assertThrows(ReglaNegocioException.class,
+            () -> servicio.cambiarEstado(2, "INACTIVO", "x".repeat(501), "admin")).motivo());
         repositorio.cuentas.put(1L, cuenta(1, "admin", "ADMIN", "INACTIVO"));
-        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
-            () -> servicio.cambiarEstado(2, "INACTIVO", "Motivo", "admin")).getStatusCode());
+        assertEquals(Motivo.PROHIBIDO, assertThrows(ReglaNegocioException.class,
+            () -> servicio.cambiarEstado(2, "INACTIVO", "Motivo", "admin")).motivo());
         assertTrue(repositorio.eventos.isEmpty());
     }
 

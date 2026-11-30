@@ -5,7 +5,7 @@ package pe.indumotos.shared.domain;
  * El adaptador web ({@code ManejadorReglasNegocio}) traduce el motivo al código de respuesta.
  */
 public class ReglaNegocioException extends RuntimeException {
-    public enum Motivo { INVALIDO, PROHIBIDO, NO_ENCONTRADO, CONFLICTO }
+    public enum Motivo { INVALIDO, PROHIBIDO, NO_ENCONTRADO, CONFLICTO, NO_PROCESABLE, NO_DISPONIBLE }
 
     private final Motivo motivo;
 
@@ -18,6 +18,16 @@ public class ReglaNegocioException extends RuntimeException {
     public static ReglaNegocioException prohibido(String mensaje) { return new ReglaNegocioException(Motivo.PROHIBIDO, mensaje); }
     public static ReglaNegocioException noEncontrado(String mensaje) { return new ReglaNegocioException(Motivo.NO_ENCONTRADO, mensaje); }
     public static ReglaNegocioException conflicto(String mensaje) { return new ReglaNegocioException(Motivo.CONFLICTO, mensaje); }
+
+    /** El dato llegó bien formado pero no se puede procesar (p. ej. una foto ilegible). */
+    public static ReglaNegocioException noProcesable(String mensaje) { return new ReglaNegocioException(Motivo.NO_PROCESABLE, mensaje); }
+    /** Un servicio externo del que depende la operación no responde. */
+    public static ReglaNegocioException noDisponible(String mensaje) { return new ReglaNegocioException(Motivo.NO_DISPONIBLE, mensaje); }
+    public static ReglaNegocioException noDisponible(String mensaje, Throwable causa) {
+        var error = noDisponible(mensaje);
+        error.initCause(causa);
+        return error;
+    }
 
     public Motivo motivo() { return motivo; }
 }

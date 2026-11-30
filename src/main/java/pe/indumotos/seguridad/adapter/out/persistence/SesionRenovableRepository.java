@@ -1,5 +1,7 @@
 package pe.indumotos.seguridad.adapter.out.persistence;
 
+import pe.indumotos.seguridad.application.port.in.SesionesUseCase.Renovacion;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

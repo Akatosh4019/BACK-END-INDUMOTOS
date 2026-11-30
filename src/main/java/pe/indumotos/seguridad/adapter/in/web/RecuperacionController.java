@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.seguridad.application.service.RecuperacionAcceso;
+import pe.indumotos.seguridad.application.port.in.RecuperacionAccesoUseCase;
 
 /**
  * Recuperación de acceso con aprobación de Administración (sin correo).
@@ -32,9 +32,9 @@ public class RecuperacionController {
     public record Solicitud(@NotBlank @Size(max = 160) String usuario, @Size(max = 20) String documento) {}
     public record Rechazo(@Size(max = 300) String motivo) {}
 
-    private final RecuperacionAcceso recuperacion;
+    private final RecuperacionAccesoUseCase recuperacion;
 
-    public RecuperacionController(RecuperacionAcceso recuperacion) { this.recuperacion = recuperacion; }
+    public RecuperacionController(RecuperacionAccesoUseCase recuperacion) { this.recuperacion = recuperacion; }
 
     @PostMapping("/api/v1/auth/recuperacion/solicitar")
     public ResponseEntity<Map<String, String>> solicitar(@Valid @RequestBody Solicitud s, HttpServletRequest http) {
@@ -43,10 +43,10 @@ public class RecuperacionController {
     }
 
     @GetMapping("/api/v1/solicitudes-acceso")
-    public List<RecuperacionAcceso.Pendiente> pendientes() { return recuperacion.pendientes(); }
+    public List<RecuperacionAccesoUseCase.Pendiente> pendientes() { return recuperacion.pendientes(); }
 
     @PostMapping("/api/v1/solicitudes-acceso/{id}/aprobar")
-    public RecuperacionAcceso.Aprobacion aprobar(@PathVariable long id, Authentication actor) {
+    public RecuperacionAccesoUseCase.Aprobacion aprobar(@PathVariable long id, Authentication actor) {
         return recuperacion.aprobar(id, actor.getName());
     }
 
@@ -57,7 +57,7 @@ public class RecuperacionController {
         return ResponseEntity.noContent().build();
     }
 
-    @ExceptionHandler(RecuperacionAcceso.DemasiadasSolicitudes.class)
+    @ExceptionHandler(RecuperacionAccesoUseCase.DemasiadasSolicitudes.class)
     public ResponseEntity<Map<String, String>> demasiadas() {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
             .body(Map.of("error", "Hiciste varias solicitudes seguidas. Espera una hora o pide ayuda a Administración."));

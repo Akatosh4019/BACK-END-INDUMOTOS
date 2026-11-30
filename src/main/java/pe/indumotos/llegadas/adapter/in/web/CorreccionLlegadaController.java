@@ -2,8 +2,6 @@ package pe.indumotos.llegadas.adapter.in.web;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
@@ -11,15 +9,15 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.llegadas.application.service.CorregirLlegada;
-import pe.indumotos.llegadas.application.service.RegistrarGuiaLlegada;
+import pe.indumotos.llegadas.application.port.in.CorregirLlegadaUseCase;
+import pe.indumotos.llegadas.application.port.in.RegistrarGuiaLlegadaUseCase;
 
 @RestController
 @RequestMapping("/api/v1/llegadas")
 public class CorreccionLlegadaController {
-    private final CorregirLlegada correcciones;
+    private final CorregirLlegadaUseCase correcciones;
 
-    public CorreccionLlegadaController(CorregirLlegada correcciones) {
+    public CorreccionLlegadaController(CorregirLlegadaUseCase correcciones) {
         this.correcciones = correcciones;
     }
 
@@ -33,10 +31,10 @@ public class CorreccionLlegadaController {
     }
 
     @GetMapping("/papelera")
-    public List<CorregirLlegada.EnPapelera> papelera() { return correcciones.papelera(); }
+    public List<CorregirLlegadaUseCase.EnPapelera> papelera() { return correcciones.papelera(); }
 
     @GetMapping("/retiros")
-    public List<CorregirLlegada.RetiroHistorico> retiros(@RequestParam(defaultValue="0") int pagina) {
+    public List<CorregirLlegadaUseCase.RetiroHistorico> retiros(@RequestParam(defaultValue="0") int pagina) {
         return correcciones.retiros(pagina);
     }
 
@@ -47,29 +45,24 @@ public class CorreccionLlegadaController {
     }
 
     @GetMapping("/{id}/historial")
-    public List<CorregirLlegada.Evento> historial(@PathVariable long id) {
+    public List<CorregirLlegadaUseCase.Evento> historial(@PathVariable long id) {
         return correcciones.historial(id);
     }
 
     @PutMapping(path="/{id}/guias", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Void> reemplazar(@PathVariable long id,
         @RequestParam("imagenes") List<MultipartFile> imagenes, Authentication usuario) throws IOException {
-        if (imagenes.size() < 1 || imagenes.size() > RegistrarGuiaLlegada.MAX_IMAGENES)
+        if (imagenes.size() < 1 || imagenes.size() > RegistrarGuiaLlegadaUseCase.MAX_IMAGENES)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Adjunta entre una y tres fotos.");
-        var fotos = new java.util.ArrayList<RegistrarGuiaLlegada.ImagenNueva>();
+        var fotos = new java.util.ArrayList<RegistrarGuiaLlegadaUseCase.ImagenNueva>();
         for (var imagen : imagenes) {
-            if (imagen.isEmpty() || imagen.getSize() > RegistrarGuiaLlegada.MAX_BYTES)
+            if (imagen.isEmpty() || imagen.getSize() > RegistrarGuiaLlegadaUseCase.MAX_BYTES)
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cada foto debe pesar hasta 5 MB.");
-            fotos.add(new RegistrarGuiaLlegada.ImagenNueva(imagen.getOriginalFilename(),
+            fotos.add(new RegistrarGuiaLlegadaUseCase.ImagenNueva(imagen.getOriginalFilename(),
                 imagen.getContentType(), imagen.getBytes()));
         }
         correcciones.reemplazarFotos(id, fotos, usuario.getName());
         return ResponseEntity.noContent().build();
     }
 
-    @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<Map<String, String>> duplicada() {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(Map.of("error", "Ya existe una guía activa con ese número."));
-    }
 }

@@ -11,21 +11,21 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
-import pe.indumotos.inventario.application.service.ConsultarMotocicletasFiltradas;
-import pe.indumotos.inventario.application.service.DisponibilidadService;
-import pe.indumotos.inventario.application.service.RecorridoMotocicleta;
+import pe.indumotos.inventario.application.port.in.ConsultarMotocicletasFiltradasUseCase;
+import pe.indumotos.inventario.application.port.in.DisponibilidadUseCase;
+import pe.indumotos.inventario.application.port.in.RecorridoMotocicletaUseCase;
 
 /** Consultas de solo lectura: recorrido de una moto y estado de varias motos. */
 @RestController
 @RequestMapping("/api/v1")
 public class SeguimientoMotoController {
-    private final RecorridoMotocicleta recorrido;
-    private final DisponibilidadService disponibilidad;
+    private final RecorridoMotocicletaUseCase recorrido;
+    private final DisponibilidadUseCase disponibilidad;
 
-    private final ConsultarMotocicletasFiltradas inventario;
+    private final ConsultarMotocicletasFiltradasUseCase inventario;
 
-    public SeguimientoMotoController(RecorridoMotocicleta recorrido, DisponibilidadService disponibilidad,
-        ConsultarMotocicletasFiltradas inventario) {
+    public SeguimientoMotoController(RecorridoMotocicletaUseCase recorrido, DisponibilidadUseCase disponibilidad,
+        ConsultarMotocicletasFiltradasUseCase inventario) {
         this.recorrido = recorrido; this.disponibilidad = disponibilidad;
         this.inventario = inventario;
     }
@@ -44,7 +44,7 @@ public class SeguimientoMotoController {
     }
 
     @GetMapping("/motocicletas/{id}/recorrido")
-    public RecorridoMotocicleta.Recorrido recorrido(@PathVariable long id) { return recorrido.consultar(id); }
+    public RecorridoMotocicletaUseCase.Recorrido recorrido(@PathVariable long id) { return recorrido.consultar(id); }
 
     /** Estado de disponibilidad de las motos que se ven en una página del inventario (máximo 50). */
     @GetMapping("/disponibilidad/estados")

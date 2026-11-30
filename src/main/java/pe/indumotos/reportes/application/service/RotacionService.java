@@ -1,5 +1,7 @@
 package pe.indumotos.reportes.application.service;
 
+import pe.indumotos.reportes.application.port.in.RotacionUseCase;
+import pe.indumotos.reportes.application.port.out.ReportesRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -11,10 +13,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 /**
  * Rotación de modelos y stock mínimo sugerido (solo lectura), de toda la empresa o de una tienda.
@@ -25,8 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
  * tercios entre los modelos que vendieron en la ventana elegida.</p>
  */
 @Service
-public class RotacionService {
-    private static final String ZONA = "America/Lima";
+public class RotacionService implements RotacionUseCase {
     /** Ventanas permitidas en días. */
     public static final Set<Integer> VENTANAS = Set.of(30, 60, 90, 180);
     /** El mínimo sugerido cubre un mes de venta. */
@@ -34,35 +33,14 @@ public class RotacionService {
     public static final String CRITERIO = "Criterio inicial por confirmar con la empresa: los modelos que vendieron se dividen "
         + "en tres grupos iguales (alta, media y baja rotación). El mínimo sugerido cubre un mes de venta.";
 
-    public enum Rotacion { ALTA, MEDIA, BAJA, SIN_VENTAS }
+    private final ReportesRepository reportes;
 
-    /**
-     * Datos de un modelo antes de clasificarlo. {@code tiendasSinStock}: tiendas donde no hay ninguna
-     * unidad ni una en camino; solo se avisa si el modelo resulta de alta rotación.
-     */
-    public record Fila(String marca, String modelo, long vendidas, long enAlmacen, long enTienda, long enCamino, long total,
-        List<String> tiendasSinStock) {}
-
-    public record ModeloRotacion(String marca, String modelo, Rotacion rotacion, long vendidas, BigDecimal ventaMensual,
-        long enAlmacen, long enTienda, long enCamino, long stock, long minimoSugerido, long faltante,
-        boolean sinStockEnTienda, List<String> tiendasSinStock) {}
-
-    public record Resumen(long alta, long media, long baja, long sinVentas, long alertasTienda, long conFaltante) {}
-
-    public record Tienda(long id, String nombre) {}
-
-    /** {@code tienda} es null cuando el reporte es de toda la empresa. */
-    public record ReporteRotacion(int dias, LocalDate desde, LocalDate hasta, Tienda tienda, List<Tienda> tiendas,
-        String criterio, Resumen resumen, List<ModeloRotacion> modelos) {}
-
-    private final JdbcTemplate jdbc;
-
-    public RotacionService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public RotacionService(ReportesRepository reportes) { this.reportes = reportes; }
 
     public static int ventana(Integer dias) {
         int valor = dias == null ? 90 : dias;
         if (!VENTANAS.contains(valor))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ventana no válida: usa 30, 60, 90 o 180 días");
+            throw ReglaNegocioException.invalido("Ventana no válida: usa 30, 60, 90 o 180 días");
         return valor;
     }
 
@@ -74,47 +52,38 @@ public class RotacionService {
         Datos(String marca, String modelo) { this.marca = marca; this.modelo = modelo; }
     }
 
+    @Override
+    public ReporteRotacion reporte(Integer dias, Long tiendaId) {
+        return reporte(ventana(dias), tiendaId);
+    }
+
     public ReporteRotacion reporte(int dias) { return reporte(dias, null); }
 
     public ReporteRotacion reporte(int dias, Long tiendaId) {
-        List<Tienda> tiendas = jdbc.query("SELECT id_ubicacion,nombre FROM ubicacion WHERE tipo='TIENDA' AND activo ORDER BY nombre",
-            (rs, n) -> new Tienda(rs.getLong(1), rs.getString(2)));
+        List<Tienda> tiendas = reportes.tiendasActivas();
         Tienda elegida = null;
         if (tiendaId != null) {
             elegida = tiendas.stream().filter(t -> t.id() == tiendaId).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elige una tienda activa"));
+                .orElseThrow(() -> ReglaNegocioException.invalido("Elige una tienda activa"));
         }
-        LocalDate hasta = jdbc.queryForObject("SELECT CAST(CURRENT_TIMESTAMP AT TIME ZONE '" + ZONA + "' AS DATE)",
-            LocalDate.class);
+        LocalDate hasta = reportes.hoy();
         LocalDate desde = hasta.minusDays(dias - 1L);
         Map<String, Datos> datos = new LinkedHashMap<>();
 
-        // Ventas desde el inicio del primer día de la ventana (hora de Lima), por tienda.
-        jdbc.query("SELECT m.marca,m.modelo,v.id_tienda,count(*) FROM venta_motocicleta v JOIN motocicleta m ON m.id_motocicleta=v.id_motocicleta "
-            + "WHERE (v.vendida_en AT TIME ZONE '" + ZONA + "') >= CAST(? AS DATE) GROUP BY m.marca,m.modelo,v.id_tienda",
-            rs -> {
-                Datos d = datos(datos, rs.getString(1), rs.getString(2));
-                d.vendidas += rs.getLong(4); d.ventasTienda.merge(rs.getLong(3), rs.getLong(4), Long::sum);
-            }, desde);
-        // Stock sin vender según la ubicación confirmada; "en camino" = envío sin recepción, hacia su destino.
-        jdbc.query("SELECT m.marca,m.modelo,u.tipo,a.id_ubicacion,e.id_destino,count(*) FROM motocicleta m " +
-            "LEFT JOIN motocicleta_ubicacion_actual a ON a.id_motocicleta=m.id_motocicleta " +
-            "LEFT JOIN ubicacion u ON u.id_ubicacion=a.id_ubicacion " +
-            "LEFT JOIN envio_solicitud_motocicleta e ON e.id_motocicleta=m.id_motocicleta AND e.recibido_en IS NULL " +
-            "WHERE NOT EXISTS(SELECT 1 FROM venta_motocicleta v WHERE v.id_motocicleta=m.id_motocicleta) " +
-            "GROUP BY m.marca,m.modelo,u.tipo,a.id_ubicacion,e.id_destino",
-            rs -> {
-                Datos d = datos(datos, rs.getString(1), rs.getString(2));
-                long n = rs.getLong(6), destino = rs.getLong(5);
-                boolean enviada = !rs.wasNull();
-                d.total += n;
-                if (enviada) { d.enCamino += n; d.caminoTienda.merge(destino, n, Long::sum); }
-                else if ("ALMACEN".equals(rs.getString(3))) d.enAlmacen += n;
-                else if ("TIENDA".equals(rs.getString(3))) { d.enTienda += n; d.stockTienda.merge(rs.getLong(4), n, Long::sum); }
-            });
+        for (var v : reportes.ventasDesde(desde)) {
+            Datos d = datos(datos, v.marca(), v.modelo());
+            d.vendidas += v.cantidad(); d.ventasTienda.merge(v.tiendaId(), v.cantidad(), Long::sum);
+        }
+        for (var st : reportes.stockSinVender()) {
+            Datos d = datos(datos, st.marca(), st.modelo());
+            long n = st.cantidad();
+            d.total += n;
+            if (st.destinoEnvio() != null) { d.enCamino += n; d.caminoTienda.merge(st.destinoEnvio(), n, Long::sum); }
+            else if ("ALMACEN".equals(st.tipoUbicacion())) d.enAlmacen += n;
+            else if ("TIENDA".equals(st.tipoUbicacion())) { d.enTienda += n; d.stockTienda.merge(st.ubicacionId(), n, Long::sum); }
+        }
         // Modelos activos del catálogo sin stock ni ventas también se muestran (sin ventas).
-        jdbc.query("SELECT DISTINCT marca,modelo FROM catalogo_motocicleta WHERE activo",
-            rs -> { datos(datos, rs.getString(1), rs.getString(2)); });
+        for (var m : reportes.modelosActivos()) datos(datos, m.marca(), m.modelo());
 
         List<Fila> filas = new ArrayList<>();
         for (Datos d : datos.values()) filas.add(elegida == null ? filaEmpresa(d, tiendas) : filaTienda(d, elegida));

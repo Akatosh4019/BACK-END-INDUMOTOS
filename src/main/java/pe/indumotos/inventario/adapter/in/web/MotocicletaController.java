@@ -8,12 +8,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,29 +24,27 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import tools.jackson.core.JacksonException;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.inventario.application.service.RegistrarMotocicleta;
-import pe.indumotos.inventario.application.service.EditarMotocicleta;
-import pe.indumotos.inventario.application.service.ConsultarMotocicletasFiltradas;
+import pe.indumotos.inventario.application.port.in.RegistrarMotocicletaUseCase;
+import pe.indumotos.inventario.application.port.in.EditarMotocicletaUseCase;
+import pe.indumotos.inventario.application.port.in.ConsultarMotocicletasFiltradasUseCase;
 import pe.indumotos.inventario.domain.PaginaMotocicletas;
 import pe.indumotos.inventario.domain.Motocicleta;
-import pe.indumotos.seguridad.application.service.PermisoService;
+import pe.indumotos.seguridad.application.port.in.PermisosUseCase;
 
 @RestController
 @RequestMapping("/api/v1/motocicletas")
 public class MotocicletaController {
-    private final RegistrarMotocicleta registrar;
-    private final PermisoService permisos;
-    private final ConsultarMotocicletasFiltradas consultarFiltradas;
-    private final EditarMotocicleta editar;
-    private final JdbcTemplate jdbc;
+    private final RegistrarMotocicletaUseCase registrar;
+    private final PermisosUseCase permisos;
+    private final ConsultarMotocicletasFiltradasUseCase consultarFiltradas;
+    private final EditarMotocicletaUseCase editar;
 
-    public MotocicletaController(RegistrarMotocicleta registrar, PermisoService permisos,
-        ConsultarMotocicletasFiltradas consultarFiltradas, EditarMotocicleta editar, JdbcTemplate jdbc) {
+    public MotocicletaController(RegistrarMotocicletaUseCase registrar, PermisosUseCase permisos,
+        ConsultarMotocicletasFiltradasUseCase consultarFiltradas, EditarMotocicletaUseCase editar) {
         this.registrar = registrar;
         this.permisos = permisos;
         this.consultarFiltradas = consultarFiltradas;
         this.editar = editar;
-        this.jdbc = jdbc;
     }
 
     public record NuevaFicha(@NotNull @Positive Long llegadaId,
@@ -70,17 +65,10 @@ public class MotocicletaController {
         @NotBlank @Size(max = 120) String itemDua) {}
 
     @PutMapping("/{id}")
-    @Transactional
     public Motocicleta actualizar(@PathVariable long id, @Valid @RequestBody CambiosFicha cambios,
         Authentication actor) {
-        registrarActor(actor.getName());
         return editar.ejecutar(id, cambios.marca(), cambios.modelo(), cambios.color(),
-            cambios.chasisCompleto(), cambios.numeroMotor(), cambios.dua(), cambios.itemDua());
-    }
-
-    private void registrarActor(String nombre) {
-        // El contexto dura solo esta transacción; el disparador lo añade a la bitácora.
-        jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, nombre);
+            cambios.chasisCompleto(), cambios.numeroMotor(), cambios.dua(), cambios.itemDua(), actor.getName());
     }
 
     @PostMapping
@@ -108,9 +96,9 @@ public class MotocicletaController {
             pagina, tamano);
     }
 
-    @ExceptionHandler(RegistrarMotocicleta.ChasisDuplicado.class)
+    @ExceptionHandler(RegistrarMotocicletaUseCase.ChasisDuplicado.class)
     public ResponseEntity<Map<String, Object>> chasisDuplicado(
-        RegistrarMotocicleta.ChasisDuplicado ex, Authentication authentication) {
+        RegistrarMotocicletaUseCase.ChasisDuplicado ex, Authentication authentication) {
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("error", "El chasis completo ya está registrado.");
         respuesta.put("campo", "chasisCompleto");
@@ -127,8 +115,8 @@ public class MotocicletaController {
         return respuestaInvalida(errores);
     }
 
-    @ExceptionHandler(RegistrarMotocicleta.DatosInvalidos.class)
-    public ResponseEntity<Map<String, Object>> invalidos(RegistrarMotocicleta.DatosInvalidos ex) {
+    @ExceptionHandler(RegistrarMotocicletaUseCase.DatosInvalidos.class)
+    public ResponseEntity<Map<String, Object>> invalidos(RegistrarMotocicletaUseCase.DatosInvalidos ex) {
         return respuestaInvalida(ex.errores());
     }
 
@@ -170,10 +158,6 @@ public class MotocicletaController {
         };
     }
 
-    @ExceptionHandler(EmptyResultDataAccessException.class)
-    public ResponseEntity<Map<String, String>> noEncontrado() {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Registro no encontrado"));
-    }
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> respuestaEstado(ResponseStatusException ex) {

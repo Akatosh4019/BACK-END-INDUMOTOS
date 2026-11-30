@@ -16,26 +16,26 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.inventario.application.service.RegistroGuia;
-import pe.indumotos.inventario.application.service.RegistrarMotocicleta;
+import pe.indumotos.inventario.application.port.in.RegistroGuiaUseCase;
+import pe.indumotos.inventario.application.port.in.RegistrarMotocicletaUseCase;
 
 @RestController
 @RequestMapping("/api/v1/llegadas/{id}/registro")
 public class RegistroGuiaController {
-    private final RegistroGuia registro;
-    public RegistroGuiaController(RegistroGuia registro) { this.registro = registro; }
+    private final RegistroGuiaUseCase registro;
+    public RegistroGuiaController(RegistroGuiaUseCase registro) { this.registro = registro; }
 
     @GetMapping
-    public RegistroGuia.Estado consultar(@PathVariable long id) { return registro.consultar(id); }
+    public RegistroGuiaUseCase.Estado consultar(@PathVariable long id) { return registro.consultar(id); }
 
     @PutMapping("/borradores/{posicion}")
-    public RegistroGuia.Estado guardar(@PathVariable long id, @PathVariable int posicion,
-        @RequestBody RegistroGuia.Borrador borrador, Authentication usuario) {
+    public RegistroGuiaUseCase.Estado guardar(@PathVariable long id, @PathVariable int posicion,
+        @RequestBody RegistroGuiaUseCase.Borrador borrador, Authentication usuario) {
         return registro.guardar(id,posicion,borrador,usuario.getName());
     }
 
     @PostMapping("/finalizar")
-    public RegistroGuia.Estado finalizar(@PathVariable long id, @Valid @RequestBody AlmacenRecepcion datos,
+    public RegistroGuiaUseCase.Estado finalizar(@PathVariable long id, @Valid @RequestBody AlmacenRecepcion datos,
         Authentication usuario) {
         return registro.finalizar(id,datos.almacenId(),usuario.getName());
     }
@@ -47,13 +47,13 @@ public class RegistroGuiaController {
         return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error",ex.getReason()));
     }
 
-    @ExceptionHandler(RegistrarMotocicleta.DatosInvalidos.class)
-    public ResponseEntity<Map<String,Object>> fichaInvalida(RegistrarMotocicleta.DatosInvalidos ex) {
+    @ExceptionHandler(RegistrarMotocicletaUseCase.DatosInvalidos.class)
+    public ResponseEntity<Map<String,Object>> fichaInvalida(RegistrarMotocicletaUseCase.DatosInvalidos ex) {
         return ResponseEntity.badRequest().body(Map.of("error","Corrige un borrador antes de finalizar.",
             "errores",ex.errores()));
     }
 
-    @ExceptionHandler(RegistrarMotocicleta.ChasisDuplicado.class)
+    @ExceptionHandler(RegistrarMotocicletaUseCase.ChasisDuplicado.class)
     public ResponseEntity<Map<String,String>> chasisDuplicado() {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",
             "Un chasis ya está registrado. Revisa los borradores de esta guía."));

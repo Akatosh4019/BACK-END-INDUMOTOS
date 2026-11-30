@@ -5,17 +5,18 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.shared.domain.ReglaNegocioException.Motivo;
 
 class PerfilServiceTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final PerfilService servicio = new PerfilService(jdbc, encoder);
+    private final PerfilService servicio = new PerfilService(new pe.indumotos.trabajadores.adapter.out.persistence.JdbcPerfilRepository(jdbc),
+        new pe.indumotos.shared.adapter.out.persistence.JdbcAuditoria(jdbc),
+        mock(pe.indumotos.seguridad.application.port.in.SesionesUseCase.class), encoder);
 
     @Test
     void normalizaCelularesPeruanosConOSinPrefijo() {
@@ -44,9 +45,9 @@ class PerfilServiceTest {
     @SuppressWarnings("unchecked")
     void laCuentaCompartidaDeVitrinaNoCambiaSuPropiaClave() {
         when(jdbc.query(contains("r.codigo"), any(ResultSetExtractor.class), eq("vitrina.puruchuco"))).thenReturn("VITRINA");
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.cambiarClave("vitrina.puruchuco", "Actual-2026!x", "Nueva-Clave-2026"));
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        assertEquals(Motivo.PROHIBIDO, error.motivo());
         verify(jdbc, never()).update(contains("clave_hash"), any(), any());
         assertTrue(servicio.esCuentaCompartida("vitrina.puruchuco"));
     }

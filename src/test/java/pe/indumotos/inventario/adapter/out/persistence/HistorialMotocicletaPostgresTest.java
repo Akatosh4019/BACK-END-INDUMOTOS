@@ -3,7 +3,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.sql.*;
 import java.time.*;
 import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.*;
@@ -28,7 +27,7 @@ class HistorialMotocicletaPostgresTest {
   jdbc.update("INSERT INTO ubicacion VALUES(1,'Almacén'),(2,'Tienda')");repo=new JdbcHistorialMotocicletaRepository(jdbc);
  }
  @AfterEach void cerrar()throws Exception{if(connection!=null){try{manager.rollback(transaction);}finally{connection.close();}}}
- private pe.indumotos.inventario.application.port.out.HistorialMotocicletaRepository.Pagina leer(int pagina,int tamano){return repo.consultar(repo.buscarUnidad(7),null,null,pagina,tamano);}
+ private pe.indumotos.inventario.application.port.in.ConsultarHistorialMotocicletaUseCase.Pagina leer(int pagina,int tamano){return repo.consultar(repo.buscarUnidad(7),null,null,pagina,tamano);}
  @Test void uneHechosOrdenadosConActoresYNoIncluyeOtraMoto(){
   jdbc.update("INSERT INTO movimiento_motocicleta VALUES(1,7,'2026-11-23T06:00Z','UBICACION',1,NULL,1),(2,8,'2026-11-23T06:00Z','TRASLADO',1,1,2)");
   var resultado=leer(0,20);assertEquals(3,resultado.totalElementos());assertEquals(java.util.List.of("LLEGADA_REGISTRADA","FICHA_REGISTRADA","UBICACION"),resultado.items().stream().map(e->e.tipo()).toList());

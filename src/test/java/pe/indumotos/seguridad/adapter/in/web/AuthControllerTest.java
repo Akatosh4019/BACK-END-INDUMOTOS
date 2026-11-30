@@ -38,7 +38,9 @@ class AuthControllerTest {
             UsernamePasswordAuthenticationToken.authenticated("admin", null, java.util.List.of()));
         var controller = new AuthController(manager, new JwtConfig().jwtEncoder(key),
             mock(pe.indumotos.seguridad.application.service.PermisoService.class),
-            mock(JdbcTokenRevocationRepository.class), jdbc(), sesiones(), false);
+            new pe.indumotos.seguridad.application.service.AccesoCuenta(
+                new pe.indumotos.seguridad.adapter.out.persistence.JdbcCuentaAccesoRepository(jdbc())),
+            new pe.indumotos.seguridad.application.service.GestionSesiones(sesiones(), mock(JdbcTokenRevocationRepository.class)), false);
         var response = controller.login(new AuthController.LoginRequest("ADMIN", "clave_de_prueba"), new MockHttpServletResponse());
         var jwt = new JwtConfig().jwtDecoder(key,
             mock(JdbcTokenRevocationRepository.class)).decode(response.accessToken());
@@ -57,7 +59,9 @@ class AuthControllerTest {
         when(manager.authenticate(any())).thenThrow(new BadCredentialsException("Incorrectas"));
         var controller = new AuthController(manager, new JwtConfig().jwtEncoder(key),
             mock(pe.indumotos.seguridad.application.service.PermisoService.class),
-            mock(JdbcTokenRevocationRepository.class), jdbc(), sesiones(), false);
+            new pe.indumotos.seguridad.application.service.AccesoCuenta(
+                new pe.indumotos.seguridad.adapter.out.persistence.JdbcCuentaAccesoRepository(jdbc())),
+            new pe.indumotos.seguridad.application.service.GestionSesiones(sesiones(), mock(JdbcTokenRevocationRepository.class)), false);
         assertThrows(BadCredentialsException.class,
             () -> controller.login(new AuthController.LoginRequest("admin", "incorrecta"), new MockHttpServletResponse()));
     }
@@ -71,7 +75,9 @@ class AuthControllerTest {
         var sesiones = sesiones();
         var config = new JwtConfig();
         var controller = new AuthController(manager, config.jwtEncoder(key),
-            mock(pe.indumotos.seguridad.application.service.PermisoService.class), revocados, jdbc(), sesiones, false);
+            mock(pe.indumotos.seguridad.application.service.PermisoService.class), new pe.indumotos.seguridad.application.service.AccesoCuenta(
+                new pe.indumotos.seguridad.adapter.out.persistence.JdbcCuentaAccesoRepository(jdbc())),
+            new pe.indumotos.seguridad.application.service.GestionSesiones(sesiones, revocados), false);
         String token = controller.login(new AuthController.LoginRequest("admin", "clave"), new MockHttpServletResponse()).accessToken();
         var jwt = config.jwtDecoder(key, revocados).decode(token);
         assertEquals(204, controller.logout(new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(jwt), new MockHttpServletResponse())
@@ -87,9 +93,11 @@ class AuthControllerTest {
     void renovacionRotaCookieYConservaLaSesion() {
         var sesiones = sesiones();
         when(sesiones.renovar(eq("anterior"), any())).thenReturn(
-            new SesionRenovableRepository.Renovacion("nuevo", "admin", 0L, Instant.now().plusSeconds(3600)));
+            new pe.indumotos.seguridad.application.port.in.SesionesUseCase.Renovacion("nuevo", "admin", 0L, Instant.now().plusSeconds(3600)));
         var controller = new AuthController(mock(AuthenticationManager.class), new JwtConfig().jwtEncoder(key),
-            mock(PermisoService.class), mock(JdbcTokenRevocationRepository.class), jdbc(), sesiones, false);
+            mock(PermisoService.class), new pe.indumotos.seguridad.application.service.AccesoCuenta(
+                new pe.indumotos.seguridad.adapter.out.persistence.JdbcCuentaAccesoRepository(jdbc())),
+            new pe.indumotos.seguridad.application.service.GestionSesiones(sesiones, mock(JdbcTokenRevocationRepository.class)), false);
         var response = new MockHttpServletResponse();
         var login = controller.refresh("anterior", "1", response);
         assertEquals(900, login.expiresIn());

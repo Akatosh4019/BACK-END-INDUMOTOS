@@ -1,15 +1,12 @@
 package pe.indumotos.ubicaciones.application.port.out;
 
-import java.time.OffsetDateTime;
+import pe.indumotos.ubicaciones.application.port.in.GestionarUbicacionesUseCase.Sede;
+import pe.indumotos.ubicaciones.application.port.in.GestionarUbicacionesUseCase.Movimiento;
+import pe.indumotos.ubicaciones.application.port.in.GestionarUbicacionesUseCase.SedeDetalle;
+
 import java.util.List;
 
 public interface UbicacionRepository {
-    record Sede(long id, String codigo, String nombre, String tipo) {}
-    record Movimiento(long id, long motocicletaId, Long origenId, long destinoId,
-        String destinoNombre, String tipo, String registrador, OffsetDateTime fecha) {}
-
-    record SedeDetalle(long id, String codigo, String nombre, String tipo, String referencia, boolean activo) {}
-
     List<Sede> sedes();
     List<SedeDetalle> todasLasSedes();
     SedeDetalle bloquearSede(long id);

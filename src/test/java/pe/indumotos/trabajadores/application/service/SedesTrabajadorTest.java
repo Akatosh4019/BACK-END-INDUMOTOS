@@ -17,11 +17,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class SedesTrabajadorTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final SedesTrabajador sedes = new SedesTrabajador(jdbc);
+    private final SedesTrabajador sedes = new SedesTrabajador(new pe.indumotos.trabajadores.adapter.out.persistence.JdbcSedesRepository(jdbc));
 
     @SuppressWarnings("unchecked")
     private void tipos(String tipo1, String tipo2) {
@@ -31,8 +31,8 @@ class SedesTrabajadorTest {
 
     @Test
     void unTrabajadorQueNoEsAdministradorNecesitaSuSede() {
-        var e = assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(), null, "ALMACEN", "admin"));
-        assertEquals("Elige la sede donde trabaja", e.getReason());
+        var e = assertThrows(ReglaNegocioException.class, () -> sedes.guardar(5, List.of(), null, "ALMACEN", "admin"));
+        assertEquals("Elige la sede donde trabaja", e.getMessage());
     }
 
     @Test
@@ -44,28 +44,28 @@ class SedesTrabajadorTest {
     @Test
     void noAdmiteDosSedes() {
         tipos("TIENDA", "TIENDA");
-        var e = assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L, 2L), 1L, "COMERCIAL", "admin"));
-        assertEquals("Cada trabajador trabaja en una sola sede", e.getReason());
+        var e = assertThrows(ReglaNegocioException.class, () -> sedes.guardar(5, List.of(1L, 2L), 1L, "COMERCIAL", "admin"));
+        assertEquals("Cada trabajador trabaja en una sola sede", e.getMessage());
         verify(jdbc, never()).update(contains("DELETE FROM usuario_sede"), anyLong());
     }
 
     @Test
     void comercialSoloPuedeTenerUnaTienda() {
         tipos("ALMACEN", null);
-        var e = assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L), null, "COMERCIAL", "admin"));
-        assertEquals("Este rol solo puede trabajar en una tienda", e.getReason());
+        var e = assertThrows(ReglaNegocioException.class, () -> sedes.guardar(5, List.of(1L), null, "COMERCIAL", "admin"));
+        assertEquals("Este rol solo puede trabajar en una tienda", e.getMessage());
     }
 
     @Test
     void rechazaSedesInactivasOInexistentes() {
         tipos(null, "TIENDA");
-        assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L), null, "ALMACEN", "admin"));
+        assertThrows(ReglaNegocioException.class, () -> sedes.guardar(5, List.of(1L), null, "ALMACEN", "admin"));
     }
 
     @Test
     void laPrincipalDebeSerSuSede() {
         tipos("ALMACEN", null);
-        assertThrows(ResponseStatusException.class, () -> sedes.guardar(5, List.of(1L), 9L, "ALMACEN", "admin"));
+        assertThrows(ReglaNegocioException.class, () -> sedes.guardar(5, List.of(1L), 9L, "ALMACEN", "admin"));
     }
 
     @Test

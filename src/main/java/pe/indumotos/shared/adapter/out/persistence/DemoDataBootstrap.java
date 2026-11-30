@@ -1,4 +1,4 @@
-package pe.indumotos.shared.config;
+package pe.indumotos.shared.adapter.out.persistence;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

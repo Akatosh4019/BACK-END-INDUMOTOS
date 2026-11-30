@@ -16,22 +16,22 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.jdbc.core.JdbcTemplate;
+import pe.indumotos.seguridad.application.port.out.CuentaAccesoRepository;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
-import pe.indumotos.seguridad.application.service.PermisoService;
+import pe.indumotos.seguridad.application.port.in.PermisosUseCase;
 import pe.indumotos.seguridad.application.port.out.SesionesRenovablesPort;
 import java.util.UUID;
 
 @Configuration
 public class SecurityConfig {
-    private final JdbcTemplate jdbc;
-    private final PermisoService permisos;
+    private final CuentaAccesoRepository cuentas;
+    private final PermisosUseCase permisos;
     private final SesionesRenovablesPort sesiones;
 
-    public SecurityConfig(JdbcTemplate jdbc, PermisoService permisos, SesionesRenovablesPort sesiones) {
-        this.jdbc = jdbc;
+    public SecurityConfig(CuentaAccesoRepository cuentas, PermisosUseCase permisos, SesionesRenovablesPort sesiones) {
+        this.cuentas = cuentas;
         this.permisos = permisos;
         this.sesiones = sesiones;
     }
@@ -46,16 +46,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    UserDetailsService userDetailsService(JdbcTemplate jdbc) {
-        return username -> jdbc.query(
-            "SELECT u.nombre_usuario, u.clave_hash, u.estado, r.codigo, r.estado " +
-            "FROM usuario u JOIN rol r ON r.id_rol = u.id_rol WHERE u.nombre_usuario = ?",
-            rs -> {
-                if (!rs.next()) throw new org.springframework.security.core.userdetails.UsernameNotFoundException("Cuenta no encontrada");
-                return User.withUsername(rs.getString(1)).password(rs.getString(2))
-                    .disabled(!"ACTIVO".equals(rs.getString(3)) || !"ACTIVO".equals(rs.getString(5)))
-                    .authorities("ROLE_" + rs.getString(4)).build();
-            }, username);
+    UserDetailsService userDetailsService() {
+        return username -> cuentas.credenciales(username)
+            .map(c -> User.withUsername(c.nombreUsuario()).password(c.claveHash()).disabled(!c.activa())
+                .authorities("ROLE_" + c.rolCodigo()).build())
+            .orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException("Cuenta no encontrada"));
     }
 
     @Bean
@@ -221,13 +216,12 @@ public class SecurityConfig {
     private JwtAuthenticationToken jwtAuthentication(Jwt jwt) {
         // Releer el estado y rol actuales evita confiar en un rol antiguo incluido en el token.
         org.springframework.security.core.userdetails.UserDetails user;
-        try { user = userDetailsService(jdbc).loadUserByUsername(jwt.getSubject()); }
+        try { user = userDetailsService().loadUserByUsername(jwt.getSubject()); }
         catch (org.springframework.security.core.userdetails.UsernameNotFoundException ex) {
             throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Cuenta no disponible");
         }
         if (!user.isEnabled()) throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException("Cuenta inactiva");
-        Long versionActual = jdbc.queryForObject("SELECT sesion_version FROM usuario WHERE nombre_usuario=?",
-            Long.class, jwt.getSubject());
+        Long versionActual = cuentas.versionSesion(jwt.getSubject());
         Object versionToken = jwt.getClaim("cv");
         if (!(versionToken instanceof Number numero) || versionActual == null
             || versionActual.longValue() != numero.longValue())
@@ -244,11 +238,10 @@ public class SecurityConfig {
         var autoridades = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>(user.getAuthorities());
         // Contraseña temporal pendiente: ClaveTemporalFilter solo deja pasar lo necesario para reemplazarla.
         // El rol ya viene en las autoridades ("ROLE_<código>"): solo falta leer si hay un cambio pendiente.
-        Boolean debeCambiar = jdbc.queryForObject("SELECT debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
-            Boolean.class, jwt.getSubject());
+        boolean debeCambiar = cuentas.debeCambiarClave(jwt.getSubject());
         String rol = user.getAuthorities().stream().map(a -> a.getAuthority())
             .filter(a -> a.startsWith("ROLE_")).map(a -> a.substring(5)).findFirst().orElse(null);
-        if (pe.indumotos.seguridad.domain.PoliticaClave.cambioPendiente(Boolean.TRUE.equals(debeCambiar), rol))
+        if (pe.indumotos.seguridad.domain.PoliticaClave.cambioPendiente(debeCambiar, rol))
             autoridades.add(new org.springframework.security.core.authority.SimpleGrantedAuthority(ClaveTemporalFilter.AUTORIDAD));
         return new JwtAuthenticationToken(jwt, autoridades, user.getUsername());
     }

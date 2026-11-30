@@ -10,11 +10,12 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.inventario.domain.FiltroMotocicletas;
 import pe.indumotos.inventario.application.port.out.MotocicletaRepository;
 import pe.indumotos.inventario.domain.MotocicletaResumen;
 import pe.indumotos.inventario.domain.PaginaMotocicletas;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.shared.domain.ReglaNegocioException.Motivo;
 
 class ConsultarMotocicletasFiltradasTest {
     private final DisponibilidadService disponibilidad = mock(DisponibilidadService.class);
@@ -36,16 +37,16 @@ class ConsultarMotocicletasFiltradasTest {
     void rechazaParametrosDePaginacionFueraDeRango() {
         var service = new ConsultarMotocicletasFiltradas(mock(MotocicletaRepository.class), disponibilidad);
 
-        var paginaInvalida = assertThrows(ResponseStatusException.class,
+        var paginaInvalida = assertThrows(ReglaNegocioException.class,
             () -> service.consultar(null, null, null, null, null, null, -1, 20));
-        var tamanoInvalido = assertThrows(ResponseStatusException.class,
+        var tamanoInvalido = assertThrows(ReglaNegocioException.class,
             () -> service.consultar(null, null, null, null, null, null, 0, 101));
-        var ubicacionInvalida = assertThrows(ResponseStatusException.class,
+        var ubicacionInvalida = assertThrows(ReglaNegocioException.class,
             () -> service.consultar(null, null, null, null, 0L, null, 0, 20));
 
-        assertEquals(400, paginaInvalida.getStatusCode().value());
-        assertEquals(400, tamanoInvalido.getStatusCode().value());
-        assertEquals(400, ubicacionInvalida.getStatusCode().value());
+        assertEquals(Motivo.INVALIDO, paginaInvalida.motivo());
+        assertEquals(Motivo.INVALIDO, tamanoInvalido.motivo());
+        assertEquals(Motivo.INVALIDO, ubicacionInvalida.motivo());
     }
 
     @Test
@@ -58,9 +59,9 @@ class ConsultarMotocicletasFiltradasTest {
             null, null, null, "DEMO-A-0042", null, null, 0, 20));
         verify(repository).buscarPorFiltros(new FiltroMotocicletas(
             "RONCO", null, null, "0042", null, null, 0, 20));
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> service.consultar(null, null, null, "042", null, null, 0, 20));
-        assertEquals(400, error.getStatusCode().value());
+        assertEquals(Motivo.INVALIDO, error.motivo());
     }
 
     @Test

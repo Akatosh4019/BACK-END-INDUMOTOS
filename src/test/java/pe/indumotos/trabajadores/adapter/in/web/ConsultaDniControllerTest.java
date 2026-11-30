@@ -19,7 +19,9 @@ import pe.indumotos.trabajadores.application.port.out.ConsultaDni;
 class ConsultaDniControllerTest {
     private final ConsultaDni consulta = mock(ConsultaDni.class);
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final ConsultaDniController controller = new ConsultaDniController(consulta, jdbc);
+    private final ConsultaDniController controller = new ConsultaDniController(
+        new pe.indumotos.trabajadores.application.service.ConsultarDni(consulta,
+            new pe.indumotos.trabajadores.adapter.out.persistence.JdbcRegistroUsuarios(jdbc)));
 
     @Test
     void rechazaUnDniQueNoTieneOchoDigitos() {
@@ -61,7 +63,7 @@ class ConsultaDniControllerTest {
 
         var r = controller.consultar("27427864");
         assertEquals(200, r.getStatusCode().value());
-        var body = (ConsultaDniController.Respuesta) r.getBody();
+        var body = (pe.indumotos.trabajadores.application.port.in.ConsultarDniUseCase.Respuesta) r.getBody();
         assertEquals("José Pedro Castillo Terrones", body.nombreCompleto());
         assertEquals("jcastillo2", body.usuarioSugerido());
         assertEquals(false, body.yaRegistrado());
@@ -69,7 +71,7 @@ class ConsultaDniControllerTest {
 
     @Test
     void elUsuarioBaseQuitaTildesYEspacios() {
-        assertEquals("aperezdelaguila", ConsultaDniController.usuarioBase("Ángela", "Pérez del Águila"));
-        assertEquals("nnunez", ConsultaDniController.usuarioBase("Ñuflo", "Núñez"));
+        assertEquals("aperezdelaguila", pe.indumotos.trabajadores.application.service.ConsultarDni.usuarioBase("Ángela", "Pérez del Águila"));
+        assertEquals("nnunez", pe.indumotos.trabajadores.application.service.ConsultarDni.usuarioBase("Ñuflo", "Núñez"));
     }
 }

@@ -85,10 +85,6 @@ La consulta pública de la vitrina (modelos activos y disponibilidad por tienda)
 - **Sedes (V43).** Un trabajador puede tener varias sedes (almacén, tienda o taller) y una principal: `GET/PUT /api/v1/usuarios/{id}/sedes`. Comercial, Facturación y Vitrina solo tienen tiendas; la principal se copia a `usuario_tienda` para los módulos por tienda. Administración no necesita sede.
 
 
-## Recuperar el acceso (V44 y V50)
+## Recuperar el acceso
 
-- En el login, "¿Olvidaste tu contraseña?" pide el **usuario y el DNI**. Si coinciden, queda una solicitud para Administración.
-- Administración la ve en **Trabajadores → "Revisar solicitudes"** y la aprueba o la rechaza. Al aprobar, el sistema muestra una **contraseña temporal** (solo esa vez) para entregarla en persona; vence a las 72 horas y se debe cambiar al ingresar.
-- Nadie aprueba su propia solicitud. Si el único administrador pierde su acceso, se usa `ADMIN_RECUPERAR_CLAVE=true` en `.env` (recuperación de emergencia).
-- La respuesta nunca revela si una cuenta existe. Hay un límite de 3 solicitudes por hora por cuenta y 10 por IP, y cada recuperación queda en la auditoría.
-- No se envían correos: la recuperación por código al correo se retiró (V50 elimina su tabla).
+En el login, un trabajador puede pedir ayuda con su usuario y documento. Administración puede aprobar o rechazar la solicitud desde **Trabajadores → Revisar solicitudes**. Al aprobar, el sistema muestra una contraseña temporal para entregar en persona. Vence a las 72 horas y se debe cambiar al ingresar, salvo en cuentas compartidas.

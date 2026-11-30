@@ -294,9 +294,6 @@ def sol(solicitante, destino, dias, obs, lineas, eventos, unidades=(), envio=Non
     for (mod, col, cant) in lineas:
         w(f"    INSERT INTO solicitud_ensamblaje_detalle(id_solicitud,marca,modelo,color,cantidad) VALUES (v_sol,{q(MARCA[mod])},{q(mod)},{q(col)},{cant});")
     for (estado, actor, hace, motivo) in eventos:
-        if estado in ("EN_PREPARACION", "ATENDIDA"):
-            # Facturación envía la reposición a Almacén antes de prepararla (regla de la base de datos).
-            w(f"    UPDATE solicitud_ensamblaje SET enviada_almacen_en={T(*hace)}, id_coordinador=v_admin WHERE id_solicitud=v_sol AND enviada_almacen_en IS NULL;")
         w(f"    INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador,registrado_en,motivo) VALUES (v_sol,{q(estado)},{U(actor)},{T(*hace)},{q(motivo)});")
     for (n, actor, hace) in unidades:
         mod, col = M[n - 1]["modelo"], M[n - 1]["color"]

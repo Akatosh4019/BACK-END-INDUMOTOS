@@ -353,6 +353,7 @@ BEGIN
     INSERT INTO solicitud_ensamblaje_detalle(id_solicitud,marca,modelo,color,cantidad) VALUES (v_sol,'Honda','CB 190R','Rojo',1);
     INSERT INTO solicitud_ensamblaje_detalle(id_solicitud,marca,modelo,color,cantidad) VALUES (v_sol,'Yamaha','FZ 25','Negro',1);
     INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador,registrado_en,motivo) VALUES (v_sol,'PENDIENTE',(SELECT id_usuario FROM usuario WHERE nombre_usuario='mramos'),(CURRENT_TIMESTAMP - interval '3 days 0 hours'),NULL);
+    UPDATE solicitud_ensamblaje SET enviada_almacen_en=creada_en, id_coordinador=v_admin WHERE id_solicitud=v_sol;
     INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador,registrado_en,motivo) VALUES (v_sol,'EN_PREPARACION',(SELECT id_usuario FROM usuario WHERE nombre_usuario='rquispe'),(CURRENT_TIMESTAMP - interval '2 days 0 hours'),NULL);
     INSERT INTO solicitud_ensamblaje_unidad(id_detalle,id_motocicleta,id_asignador,asociada_en) SELECT id_detalle,(SELECT id_motocicleta FROM motocicleta WHERE chasis_completo='LXDM26T0000000039'),(SELECT id_usuario FROM usuario WHERE nombre_usuario='rquispe'),(CURRENT_TIMESTAMP - interval '2 days 0 hours') FROM solicitud_ensamblaje_detalle WHERE id_solicitud=v_sol AND modelo='CB 190R' AND color='Rojo';
     INSERT INTO solicitud_ensamblaje_unidad(id_detalle,id_motocicleta,id_asignador,asociada_en) SELECT id_detalle,(SELECT id_motocicleta FROM motocicleta WHERE chasis_completo='LXDM26A0000000040'),(SELECT id_usuario FROM usuario WHERE nombre_usuario='rquispe'),(CURRENT_TIMESTAMP - interval '2 days 0 hours') FROM solicitud_ensamblaje_detalle WHERE id_solicitud=v_sol AND modelo='FZ 25' AND color='Negro';
@@ -360,6 +361,7 @@ BEGIN
     INSERT INTO solicitud_ensamblaje_detalle(id_solicitud,marca,modelo,color,cantidad) VALUES (v_sol,'Honda','CB 190R','Rojo',1);
     INSERT INTO solicitud_ensamblaje_detalle(id_solicitud,marca,modelo,color,cantidad) VALUES (v_sol,'Bajaj','Pulsar NS 200','Gris',1);
     INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador,registrado_en,motivo) VALUES (v_sol,'PENDIENTE',(SELECT id_usuario FROM usuario WHERE nombre_usuario='ksoto'),(CURRENT_TIMESTAMP - interval '6 days 0 hours'),NULL);
+    UPDATE solicitud_ensamblaje SET enviada_almacen_en=creada_en, id_coordinador=v_admin WHERE id_solicitud=v_sol;
     INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador,registrado_en,motivo) VALUES (v_sol,'EN_PREPARACION',(SELECT id_usuario FROM usuario WHERE nombre_usuario='rquispe'),(CURRENT_TIMESTAMP - interval '5 days 0 hours'),NULL);
     INSERT INTO solicitud_ensamblaje_evento(id_solicitud,estado,id_registrador,registrado_en,motivo) VALUES (v_sol,'ATENDIDA',(SELECT id_usuario FROM usuario WHERE nombre_usuario='rquispe'),(CURRENT_TIMESTAMP - interval '1 days 0 hours'),NULL);
     INSERT INTO solicitud_ensamblaje_unidad(id_detalle,id_motocicleta,id_asignador,asociada_en) SELECT id_detalle,(SELECT id_motocicleta FROM motocicleta WHERE chasis_completo='LXDM26R0000000037'),(SELECT id_usuario FROM usuario WHERE nombre_usuario='rquispe'),(CURRENT_TIMESTAMP - interval '5 days 0 hours') FROM solicitud_ensamblaje_detalle WHERE id_solicitud=v_sol AND modelo='CB 190R' AND color='Rojo';
@@ -408,3 +410,9 @@ BEGIN
     INSERT INTO llegada(numero_guia,id_receptor,cantidad_declarada,cantidad_recibida,observacion) SELECT 'GUIA-DEMO-002',(SELECT id_usuario FROM usuario WHERE nombre_usuario='rquispe'),3,3,'Guía ficticia para practicar el registro' WHERE NOT EXISTS (SELECT 1 FROM llegada WHERE numero_guia='GUIA-DEMO-002');
 END
 $demo$;
+
+INSERT INTO mecanico_taller(nombre, id_usuario)
+SELECT upper(u.nombre_completo), u.id_usuario
+FROM usuario u JOIN rol r ON r.id_rol=u.id_rol
+WHERE u.nombre_usuario IN ('jflores', 'lparedes') AND u.estado='ACTIVO' AND r.codigo='ENSAMBLAJE'
+ON CONFLICT DO NOTHING;

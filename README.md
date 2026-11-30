@@ -12,7 +12,7 @@ Esta es la API y la base de datos del sistema Indumotos. Las actualizaciones de 
 
 La API comprueba el JWT, los permisos y las reglas de cada operación. Las fotos de guías y los borradores quedan en PostgreSQL, por lo que sobreviven a reinicios de contenedores. El OCR de Tesseract solo propone datos: una persona debe verificarlos. La base incluye migraciones Flyway **V1–V39**. Las tablas y API internas de ventas se conservan por compatibilidad, aunque **Modo tienda** y el registro de ventas se retiraron de la interfaz web de esta entrega. No hay cobro en línea.
 
-Al iniciar Docker con el perfil `demo` se cargan automáticamente 20 motocicletas de prueba, un catálogo utilizable y dos guías **completamente ficticias** con imágenes para practicar el registro y el OCR. No son documentos comerciales. [Detalles de los datos de demostración](src/main/resources/db/demo/README.md).
+En una base de práctica, Docker carga los datos ficticios con el perfil `demo` y `DEMO_USUARIOS_CLAVE` definida en `.env`. Incluye cuentas de todos los roles, 48 motos, guías pendientes y confirmadas, solicitudes, ventas y casos de inventario. Las dos guías pendientes tienen imágenes para practicar el registro y el OCR. [Detalles de los datos de demostración](src/main/resources/db/demo/README.md).
 
 **Aporte incorporado de Luciana Gutiérrez:** Administración puede consultar el detalle, permisos e historial de una cuenta, y desactivarla o reactivarla con motivo. El cambio de estado conserva los registros e invalida sesiones anteriores. La consulta de disponibilidad indica quién registró el estado, por qué una moto no se puede ofrecer y si tiene una diferencia pendiente.
 
@@ -26,6 +26,8 @@ Copy-Item .env.example .env
 docker compose up -d --build api
 docker compose ps
 ```
+
+Si ya tienes un `.env`, conserva tus credenciales y agrega `DEMO_USUARIOS_CLAVE` tomando el valor de ejemplo de `.env.example` o eligiendo una clave de práctica. Vuelve a ejecutar `docker compose up -d --build api` para que la API cargue el escenario. Después entra con `ADMIN_USERNAME` (por defecto, `admin`) y tu `ADMIN_PASSWORD` para ver las cuentas en **Trabajadores**. Las cuentas ficticias usan la clave de práctica.
 
 Comprueba `http://127.0.0.1:8080/api/health`. Si hay un problema, ejecuta `docker compose logs --tail=100 api`. `compose.yaml` usa el perfil `demo` por defecto; establece `SPRING_PROFILES_ACTIVE=default` en `.env` para iniciar sin datos de ejemplo. PostgreSQL usa el volumen `indumotos_pgdata`; `docker compose down -v` lo eliminaría.
 
@@ -83,25 +85,6 @@ La consulta pública de la vitrina (modelos activos y disponibilidad por tienda)
 - **Sedes (V43).** Un trabajador puede tener varias sedes (almacén, tienda o taller) y una principal: `GET/PUT /api/v1/usuarios/{id}/sedes`. Comercial, Facturación y Vitrina solo tienen tiendas; la principal se copia a `usuario_tienda` para los módulos por tienda. Administración no necesita sede.
 
 
-## Recuperar el acceso (V44)
+## Recuperar el acceso
 
-- **Administrador:** en el login, "¿Olvidaste tu contraseña?" envía un código de 6 dígitos a su correo registrado. El código vence en 15 minutos, sirve una sola vez y admite 5 intentos.
-- **Trabajadores:** piden ayuda con su usuario y DNI. Administración ve la solicitud en Trabajadores → "Revisar solicitudes" y la aprueba o la rechaza. Si el trabajador tiene correo, recibe un código; si no, se muestra una contraseña temporal para entregársela en persona, y deberá cambiarla al ingresar.
-- La respuesta nunca revela si una cuenta existe. Hay un límite de 3 solicitudes por hora por cuenta y 10 por IP. Los códigos se guardan como hash y cada recuperación queda en la auditoría.
-
-### Configurar el envío con Gmail
-
-1. En la cuenta de Google: Seguridad → activar **Verificación en 2 pasos**.
-2. Seguridad → **Contraseñas de aplicaciones** → crear una llamada "Indumotos". Google muestra una clave de 16 letras.
-3. En `.env` (nunca se sube a Git):
-   ```
-   CORREO_SERVIDOR=smtp.gmail.com
-   CORREO_PUERTO=587
-   CORREO_USUARIO=tu_correo@gmail.com
-   CORREO_CLAVE=la_clave_de_16_letras_sin_espacios
-   CORREO_TLS=true
-   ```
-4. Recrear la API: `docker compose up -d api`.
-5. Registrar el correo del administrador en Trabajadores → su ficha → Editar datos.
-
-Para revocar el acceso, borra la contraseña de aplicación en Google. La contraseña normal de Gmail nunca se usa.
+En el login, un trabajador puede pedir ayuda con su usuario y documento. Administración puede aprobar o rechazar la solicitud desde **Trabajadores → Revisar solicitudes**. Al aprobar, el sistema muestra una contraseña temporal para entregar en persona. Vence a las 72 horas y se debe cambiar al ingresar, salvo en cuentas compartidas.

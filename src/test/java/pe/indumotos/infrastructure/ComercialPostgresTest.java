@@ -34,9 +34,14 @@ class ComercialPostgresTest {
     @AfterAll void limpiar(){if(jdbc!=null&&schema.matches("prueba_comercial_[a-f0-9]+"))jdbc.execute("DROP SCHEMA "+schema+" CASCADE");}
     private void caso(java.util.function.LongConsumer prueba) {
         tx.executeWithoutResult(status->{
-            for(String[] u:new String[][]{{"sixto","COMERCIAL"},{"otro","COMERCIAL"},{"admin","ADMIN"},{"moises","ENSAMBLAJE"}})
+            for(String[] u:new String[][]{{"sixto","COMERCIAL"},{"otro","COMERCIAL"},{"admin","ADMIN"},{"moises","ENSAMBLAJE"},{"jair","ENSAMBLAJE"}})
                 jdbc.update("INSERT INTO usuario(id_rol,nombre_completo,nombre_usuario,clave_hash) SELECT id_rol,?,?,? FROM rol WHERE codigo=?",u[0],u[0],"hash",u[1]);
             long admin=jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE nombre_usuario='admin'",Long.class);
+            // Cada trabajador tiene su sede (PoliticaSedes): los vendedores y el mecánico, la Tienda Puruchuco. jair no tiene sede.
+            for(String u:new String[]{"sixto","otro","moises"})
+                jdbc.update("INSERT INTO usuario_sede(id_usuario,id_ubicacion,principal) SELECT u.id_usuario,t.id_ubicacion,true FROM usuario u, ubicacion t WHERE u.nombre_usuario=? AND t.codigo='PURUCHUCO_TIENDA'",u);
+            for(String u:new String[]{"sixto","otro"})
+                jdbc.update("INSERT INTO usuario_tienda(id_usuario,id_tienda,id_asignador) SELECT u.id_usuario,t.id_ubicacion,? FROM usuario u, ubicacion t WHERE u.nombre_usuario=? AND t.codigo='PURUCHUCO_TIENDA'",admin,u);
             long llegada=jdbc.queryForObject("INSERT INTO llegada(numero_guia,id_receptor,cantidad_declarada,cantidad_recibida) VALUES('PRUEBA',?,1,1) RETURNING id_llegada",Long.class,admin);
             long moto=jdbc.queryForObject("INSERT INTO motocicleta(id_llegada,marca,modelo,color,chasis_completo,numero_motor,dua,item_dua,id_creador) VALUES(?,'RONCO','CITY','GRIS','PRUEBA00001234','MOTOR','DUA','1',?) RETURNING id_motocicleta",Long.class,llegada,admin);
             long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
@@ -85,6 +90,8 @@ class ComercialPostgresTest {
     @Test void preparaPorUnidadYConservaMecanico(){caso(id->{
         var s=servicio.crear(id,true,"","sixto");servicio.atender(s.id(),"ATENDER","Coordinar armado","admin");
         assertThrows(ResponseStatusException.class,()->servicio.preparar(s.id(),"ARMADA","Lista","sixto"));
+        // Un mecánico sin sede no ve motos de ninguna sede: no puede preparar.
+        assertThrows(ResponseStatusException.class,()->servicio.preparar(s.id(),"ARMADA","Lista","jair"));
         assertEquals("ARMADA",servicio.preparar(s.id(),"ARMADA","Armado terminado","moises").moto().preparacion());
         assertTrue(servicio.historial(s.id(),"sixto").stream().anyMatch(e->e.actor().equals("moises")&&e.estado().equals("ARMADA")));
     });}

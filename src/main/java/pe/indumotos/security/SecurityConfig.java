@@ -67,8 +67,7 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/auth/recuperacion/disponible").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/recuperacion/solicitar", "/api/v1/auth/recuperacion/confirmar").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/recuperacion/solicitar").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/solicitudes-acceso").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/solicitudes-acceso/*/aprobar", "/api/v1/solicitudes-acceso/*/rechazar").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
@@ -137,6 +136,8 @@ public class SecurityConfig {
                     .access(exigeTodos("FICHAS_REGISTRAR", "INVENTARIO_CONSULTAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/llegadas/**").access(exige("INVENTARIO_CONSULTAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/motocicletas").access(exige("FICHAS_REGISTRAR"))
+                .requestMatchers(HttpMethod.GET, "/api/v1/referencias-motocicletas")
+                    .access(exigeAlguno("CATALOGO_GESTIONAR", "FICHAS_REGISTRAR", "FICHAS_EDITAR", "INVENTARIO_CONSULTAR", "COMERCIAL_BUSCAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/catalogo-motocicletas")
                     .access(exigeAlguno("CATALOGO_GESTIONAR", "FICHAS_REGISTRAR", "FICHAS_EDITAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/catalogo-motocicletas")
@@ -242,11 +243,12 @@ public class SecurityConfig {
         }
         var autoridades = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>(user.getAuthorities());
         // Contraseña temporal pendiente: ClaveTemporalFilter solo deja pasar lo necesario para reemplazarla.
-        Boolean clavePendiente = jdbc.query("SELECT u.debe_cambiar_clave, r.codigo FROM usuario u " +
-            "JOIN rol r ON r.id_rol=u.id_rol WHERE u.nombre_usuario=?",
-            rs -> rs.next() && pe.indumotos.application.seguridad.PoliticaClave.cambioPendiente(rs.getBoolean(1), rs.getString(2)),
-            jwt.getSubject());
-        if (Boolean.TRUE.equals(clavePendiente))
+        // El rol ya viene en las autoridades ("ROLE_<código>"): solo falta leer si hay un cambio pendiente.
+        Boolean debeCambiar = jdbc.queryForObject("SELECT debe_cambiar_clave FROM usuario WHERE nombre_usuario=?",
+            Boolean.class, jwt.getSubject());
+        String rol = user.getAuthorities().stream().map(a -> a.getAuthority())
+            .filter(a -> a.startsWith("ROLE_")).map(a -> a.substring(5)).findFirst().orElse(null);
+        if (pe.indumotos.application.seguridad.PoliticaClave.cambioPendiente(Boolean.TRUE.equals(debeCambiar), rol))
             autoridades.add(new org.springframework.security.core.authority.SimpleGrantedAuthority(ClaveTemporalFilter.AUTORIDAD));
         return new JwtAuthenticationToken(jwt, autoridades, user.getUsername());
     }

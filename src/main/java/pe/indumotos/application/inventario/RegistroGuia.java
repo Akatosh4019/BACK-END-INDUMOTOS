@@ -50,15 +50,21 @@ public class RegistroGuia {
         String[] campos = {b.marca(),b.modelo(),b.color(),b.chasisCompleto(),b.numeroMotor(),b.dua(),b.itemDua()};
         for (String campo : campos) if (campo == null || campo.isBlank() || campo.length() > 120)
             throw invalido("Completa los siete campos; máximo 120 caracteres cada uno.");
-        if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalogo_motocicleta " +
-            "WHERE activo AND lower(btrim(marca))=lower(?) AND lower(btrim(modelo))=lower(?) AND lower(btrim(color))=lower(?))",
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalogo_modelo WHERE NOT activo AND lower(btrim(marca))=lower(?) AND lower(btrim(modelo))=lower(?))", Boolean.class,b.marca().trim(),b.modelo().trim())))
+            throw invalido("Este modelo está inactivo. Solicita su revisión al responsable del catálogo.");
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalogo_motocicleta " +
+            "WHERE NOT activo AND lower(btrim(marca))=lower(?) AND lower(btrim(modelo))=lower(?) AND lower(btrim(color))=lower(?))",
             Boolean.class,b.marca().trim(),b.modelo().trim(),b.color().trim())))
-            throw invalido("Selecciona una marca, modelo y color del catálogo.");
+            throw invalido("Esta combinación está inactiva. Solicita su revisión al responsable del catálogo.");
         if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM motocicleta WHERE upper(btrim(chasis_completo))=upper(btrim(?)))",
             Boolean.class,b.chasisCompleto().trim())) || Boolean.TRUE.equals(jdbc.queryForObject(
             "SELECT EXISTS(SELECT 1 FROM borrador_motocicleta WHERE id_llegada=? AND posicion<>? " +
                 "AND upper(btrim(chasis_completo))=upper(btrim(?)))",Boolean.class,id,posicion,b.chasisCompleto().trim())))
             throw conflicto("El chasis ya figura en otra ficha o borrador.");
+        // Guardar confirma los datos leídos en la guía; no se crea inventario hasta finalizarla.
+        jdbc.update("INSERT INTO catalogo_modelo(marca,modelo) VALUES (?,?) ON CONFLICT DO NOTHING",b.marca().trim(),b.modelo().trim());
+        jdbc.update("INSERT INTO catalogo_motocicleta(marca,modelo,color,id_creador) SELECT ?,?,?,id_usuario FROM usuario WHERE nombre_usuario=? AND estado='ACTIVO' ON CONFLICT DO NOTHING",
+            b.marca().trim(),b.modelo().trim(),b.color().trim(),usuario);
         jdbc.update("INSERT INTO borrador_motocicleta(id_llegada,posicion,marca,modelo,color,chasis_completo,numero_motor,dua,item_dua,guardado_por) " +
             "SELECT ?,?,?,?,?,?,?,?,?,id_usuario FROM usuario WHERE nombre_usuario=? " +
             "ON CONFLICT(id_llegada,posicion) DO UPDATE SET marca=excluded.marca,modelo=excluded.modelo,color=excluded.color," +

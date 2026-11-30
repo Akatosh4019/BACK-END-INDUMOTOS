@@ -2,8 +2,7 @@ package pe.indumotos.catalogo.domain;
 
 import java.math.BigDecimal;
 import java.util.Locale;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 /**
  * Ficha técnica de un modelo del catálogo.
@@ -69,7 +68,7 @@ public record FichaTecnica(String motorizacion, Long idTipo,
         return limpio;
     }
 
-    private static ResponseStatusException invalido(String mensaje) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
+    private static ReglaNegocioException invalido(String mensaje) {
+        return ReglaNegocioException.invalido(mensaje);
     }
 }

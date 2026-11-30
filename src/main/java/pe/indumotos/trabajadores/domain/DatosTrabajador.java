@@ -2,8 +2,7 @@ package pe.indumotos.trabajadores.domain;
 
 import java.util.Locale;
 import java.util.Set;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 /**
  * Reglas comunes de los datos personales del trabajador, usadas al crear y al editar.
@@ -53,7 +52,7 @@ public final class DatosTrabajador {
         return digitos.substring(0, 3) + " " + digitos.substring(3, 6) + " " + digitos.substring(6);
     }
 
-    private static ResponseStatusException invalido(String mensaje) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
+    private static ReglaNegocioException invalido(String mensaje) {
+        return ReglaNegocioException.invalido(mensaje);
     }
 }

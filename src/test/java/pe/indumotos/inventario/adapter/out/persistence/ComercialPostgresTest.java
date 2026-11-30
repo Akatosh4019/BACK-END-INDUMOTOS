@@ -10,6 +10,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import org.junit.jupiter.api.function.Executable;
 import pe.indumotos.ventas.application.service.SolicitudesVenta;
 import pe.indumotos.inventario.application.service.DisponibilidadService;
 import pe.indumotos.inventario.application.service.PreparacionMotos;
@@ -55,14 +57,14 @@ class ComercialPostgresTest {
         assertEquals(id,r.items().getFirst().id());assertEquals("SIN_CONFIRMAR",r.items().getFirst().preparacion());
         assertEquals(1,servicio.buscar("","","","1234",0,"sixto").totalElementos());
         assertEquals(0,servicio.buscar("","","","9999",0,"sixto").totalElementos());
-        assertThrows(ResponseStatusException.class,()->servicio.buscar("","","","",0,"sixto"));
+        rechaza(()->servicio.buscar("","","","",0,"sixto"));
     });}
     @Test void solicitudNoReservaInventarioYEvitaDuplicadosPropios(){caso(id->{
         var primera=servicio.crear(id,false,"Cliente interesado","sixto");
         assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
         assertTrue(servicio.buscar("RONCO","","","",0,"sixto").items().getFirst().solicitudPropiaActiva());
         assertFalse(servicio.buscar("RONCO","","","",0,"otro").items().getFirst().solicitudPropiaActiva());
-        assertThrows(ResponseStatusException.class,()->servicio.crear(id,false,"","sixto"));
+        rechaza(()->servicio.crear(id,false,"","sixto"));
         servicio.crear(id,false,"Otro cliente","otro");
         assertNotNull(new JdbcAsignacionRepository(jdbc).candidata(id));
         long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
@@ -74,8 +76,8 @@ class ComercialPostgresTest {
     @Test void protegePedidosPropiosYCancelaConHistorial(){caso(id->{
         var s=servicio.crear(id,false,"","sixto");
         assertEquals(0,servicio.listar("mis","",0,"otro").totalElementos());
-        assertThrows(ResponseStatusException.class,()->servicio.detalle(s.id(),"otro"));
-        assertThrows(ResponseStatusException.class,()->servicio.cancelar(s.id(),"Error","otro"));
+        rechaza(()->servicio.detalle(s.id(),"otro"));
+        rechaza(()->servicio.cancelar(s.id(),"Error","otro"));
         assertEquals("CANCELADA",servicio.cancelar(s.id(),"Elegí otra unidad","sixto").estado());
         assertEquals(2,servicio.historial(s.id(),"sixto").size());assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
     });}
@@ -84,14 +86,14 @@ class ComercialPostgresTest {
         servicio.atender(s.id(),"ATENDER","Revisando","admin");
         assertEquals("CANCELACION_SOLICITADA",servicio.cancelar(s.id(),"Cliente cambió de modelo","sixto").estado());
         assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
-        assertThrows(ResponseStatusException.class,()->servicio.preparar(s.id(),"ARMADA","Lista","moises"));
+        rechaza(()->servicio.preparar(s.id(),"ARMADA","Lista","moises"));
         servicio.atender(s.id(),"ACEPTAR_CANCELACION","Trabajo detenido","admin");assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
     });}
     @Test void preparaPorUnidadYConservaMecanico(){caso(id->{
         var s=servicio.crear(id,true,"","sixto");servicio.atender(s.id(),"ATENDER","Coordinar armado","admin");
-        assertThrows(ResponseStatusException.class,()->servicio.preparar(s.id(),"ARMADA","Lista","sixto"));
+        rechaza(()->servicio.preparar(s.id(),"ARMADA","Lista","sixto"));
         // Un mecánico sin sede no ve motos de ninguna sede: no puede preparar.
-        assertThrows(ResponseStatusException.class,()->servicio.preparar(s.id(),"ARMADA","Lista","jair"));
+        rechaza(()->servicio.preparar(s.id(),"ARMADA","Lista","jair"));
         assertEquals("ARMADA",servicio.preparar(s.id(),"ARMADA","Armado terminado","moises").moto().preparacion());
         assertTrue(servicio.historial(s.id(),"sixto").stream().anyMatch(e->e.actor().equals("moises")&&e.estado().equals("ARMADA")));
     });}
@@ -102,8 +104,13 @@ class ComercialPostgresTest {
         assertEquals("VENDIDA",servicio.vender(s.id(),tienda,"PAGO-PRUEBA","BOLETA-PRUEBA",new BigDecimal("100.00"),"admin").estado());
         assertEquals("VENDIDA",disponibilidad.consultar(id).estado());
         assertEquals("RECHAZADA",servicio.detalle(otra.id(),"otro").estado());
-        assertThrows(ResponseStatusException.class,()->servicio.crear(id,false,"","otro"));
-        assertThrows(ResponseStatusException.class,()->servicio.vender(s.id(),tienda,"PAGO-2","BOLETA-2",new BigDecimal("100.00"),"admin"));
-        assertThrows(ResponseStatusException.class,()->servicio.cancelar(s.id(),"Error","sixto"));
+        rechaza(()->servicio.crear(id,false,"","otro"));
+        rechaza(()->servicio.vender(s.id(),tienda,"PAGO-2","BOLETA-2",new BigDecimal("100.00"),"admin"));
+        rechaza(()->servicio.cancelar(s.id(),"Error","sixto"));
     });}
+    /** La operación se rechaza: por permisos o alcance (servicio) o por una regla del negocio (dominio). */
+    private static void rechaza(Executable operacion){
+        var error=assertThrows(RuntimeException.class,operacion);
+        assertTrue(error instanceof ResponseStatusException||error instanceof ReglaNegocioException,error.toString());
+    }
 }

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class DatosTrabajadorTest {
 
@@ -20,8 +20,8 @@ class DatosTrabajadorTest {
 
     @Test
     void rechazaUnDniQueNoTieneOchoDigitos() {
-        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.documento("DNI", "1234567"));
-        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.documento("DNI", "1234567A"));
+        assertThrows(ReglaNegocioException.class, () -> DatosTrabajador.documento("DNI", "1234567"));
+        assertThrows(ReglaNegocioException.class, () -> DatosTrabajador.documento("DNI", "1234567A"));
     }
 
     @Test
@@ -40,22 +40,22 @@ class DatosTrabajadorTest {
 
     @Test
     void rechazaTiposDeDocumentoDesconocidos() {
-        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.documento("RUC", "20123456789"));
+        assertThrows(ReglaNegocioException.class, () -> DatosTrabajador.documento("RUC", "20123456789"));
     }
 
     @Test
     void normalizaYValidaElCorreo() {
         assertEquals("ana.perez@indumotos.pe", DatosTrabajador.correo(" Ana.Perez@Indumotos.PE "));
         assertNull(DatosTrabajador.correo(""));
-        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.correo("ana@"));
-        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.correo("sin arroba.pe"));
+        assertThrows(ReglaNegocioException.class, () -> DatosTrabajador.correo("ana@"));
+        assertThrows(ReglaNegocioException.class, () -> DatosTrabajador.correo("sin arroba.pe"));
     }
 
     @Test
     void validaElTelefono() {
         assertEquals("987 654 321", DatosTrabajador.telefono(" +51 987 654 321 ")); // misma regla que Mi perfil
-        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.telefono("01 4567890")); // fijo: no es celular
-        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.telefono("abc"));
+        assertThrows(ReglaNegocioException.class, () -> DatosTrabajador.telefono("01 4567890")); // fijo: no es celular
+        assertThrows(ReglaNegocioException.class, () -> DatosTrabajador.telefono("abc"));
     }
 
     // Qué roles trabajan por tienda se prueba en PoliticaSedesTest.

@@ -1,7 +1,6 @@
 package pe.indumotos.seguridad.domain;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 /**
  * Política única de contraseñas de Indumotos. Se aplica cada vez que se fija una contraseña:
@@ -30,7 +29,7 @@ public final class PoliticaClave {
 
     /** Lanza 400 con un mensaje claro si la contraseña no cumple la política. */
     public static void validar(String clave) {
-        if (!cumple(clave)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MENSAJE);
+        if (!cumple(clave)) throw ReglaNegocioException.invalido(MENSAJE);
     }
 
     public static final String MENSAJE_PERSONAL = "La contraseña no debe contener el nombre ni el usuario de la cuenta";
@@ -39,7 +38,7 @@ public final class PoliticaClave {
     public static void validar(String clave, String... datosPersonales) {
         validar(clave);
         if (contieneDatoPersonal(clave, datosPersonales))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MENSAJE_PERSONAL);
+            throw ReglaNegocioException.invalido(MENSAJE_PERSONAL);
     }
 
     /**

@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class PerfilServiceTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
@@ -34,8 +35,8 @@ class PerfilServiceTest {
     @Test
     void rechazaTelefonosQueNoSonCelularesPeruanos() {
         for (String invalido : new String[] {"98765", "887654321", "9876543210", "01 4567890", "+1 987654321", "98765432a"}) {
-            var error = assertThrows(ResponseStatusException.class, () -> PerfilService.celularPeruano(invalido), invalido);
-            assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+            var error = assertThrows(ReglaNegocioException.class, () -> PerfilService.celularPeruano(invalido), invalido);
+            assertEquals(ReglaNegocioException.Motivo.INVALIDO, error.motivo());
         }
     }
 

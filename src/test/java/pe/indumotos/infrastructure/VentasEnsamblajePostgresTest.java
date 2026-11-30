@@ -17,6 +17,7 @@ import pe.indumotos.application.inventario.PreparacionMotos;
 import pe.indumotos.application.inventario.RegistroGuia;
 import pe.indumotos.application.seguridad.PermisoService;
 import pe.indumotos.application.ventas.RegistroVentasService;
+import pe.indumotos.application.ventas.ReportesService;
 import pe.indumotos.application.ventas.VentasService;
 import pe.indumotos.application.ventas.solicitudes.SolicitudesVenta;
 import pe.indumotos.infrastructure.seguridad.JdbcPermisoRepository;
@@ -155,6 +156,18 @@ class VentasEnsamblajePostgresTest {
         assertEquals(almacen, jdbc.queryForObject("SELECT id_ubicacion FROM motocicleta_ubicacion_actual WHERE id_motocicleta=?", Long.class, id));
         assertEquals("EN_CAJA", servicio.moto(id, "admin").preparacion());
         assertThrows(ResponseStatusException.class, () -> new VentasService(jdbc).registrar("cristian", null, id, "PAGO-2", "EB01-OTRA", new BigDecimal("7000.00")));
+    }); }
+
+    @Test void reporteDeStockSumaOtrasSedesYDetallaPorSede() { caso(id -> {
+        long admin = jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE nombre_usuario='admin'", Long.class);
+        long taller = jdbc.queryForObject("INSERT INTO ubicacion(codigo,nombre,tipo) VALUES('TALLER_PRUEBA','Taller prueba','TALLER') RETURNING id_ubicacion", Long.class);
+        jdbc.update("INSERT INTO movimiento_motocicleta(id_motocicleta,tipo,id_destino,id_registrador,ocurrido_en) VALUES(?,'UBICACION',?,?,CURRENT_TIMESTAMP + INTERVAL '1 second')", id, taller, admin);
+        var r = new ReportesService(jdbc).ventas(ReportesService.Periodo.MES);
+        var fila = r.stock().stream().filter(x -> x.modelo().equals("CITY")).findFirst().orElseThrow();
+        assertEquals(1, fila.otrasSedes());
+        assertEquals(fila.total(), fila.enAlmacen() + fila.enTienda() + fila.enCamino() + fila.otrasSedes(), "las columnas suman el total");
+        var sede = r.porSede().stream().filter(x -> x.sede().equals("Taller prueba")).findFirst().orElseThrow();
+        assertEquals("TALLER", sede.tipo()); assertEquals(1, sede.enSede());
     }); }
 
     // ---------------------------------------------------------------- Pedidos de ensamblaje

@@ -44,7 +44,7 @@ public class RotacionService {
         List<String> tiendasSinStock) {}
 
     public record ModeloRotacion(String marca, String modelo, Rotacion rotacion, long vendidas, BigDecimal ventaMensual,
-        long enAlmacen, long enTienda, long enCamino, long stock, long minimoSugerido, long faltante,
+        long enAlmacen, long enTienda, long enCamino, long otrasSedes, long stock, long minimoSugerido, long faltante,
         boolean sinStockEnTienda, List<String> tiendasSinStock) {}
 
     public record Resumen(long alta, long media, long baja, long sinVentas, long alertasTienda, long conFaltante) {}
@@ -166,8 +166,11 @@ public class RotacionService {
             long minimo = f.vendidas() <= 0 ? 0 : (f.vendidas() * DIAS_COBERTURA + dias - 1) / dias;
             long faltante = Math.max(0, minimo - f.total());
             List<String> sinStock = r == Rotacion.ALTA && f.tiendasSinStock() != null ? f.tiendasSinStock() : List.of();
+            // Taller, despacho u otra sede: lo que el total tiene y no está en almacén, tienda ni en camino.
+            // En el reporte de una tienda el total es solo de esa tienda, así que queda en 0.
+            long otras = Math.max(0, f.total() - f.enAlmacen() - f.enTienda() - f.enCamino());
             salida.add(new ModeloRotacion(f.marca(), f.modelo(), r, f.vendidas(), mensual, f.enAlmacen(), f.enTienda(),
-                f.enCamino(), f.total(), minimo, faltante, !sinStock.isEmpty(), sinStock));
+                f.enCamino(), otras, f.total(), minimo, faltante, !sinStock.isEmpty(), sinStock));
         }
         salida.sort(Comparator.comparing(ModeloRotacion::rotacion)
             .thenComparing(ModeloRotacion::vendidas, Comparator.reverseOrder())

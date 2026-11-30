@@ -25,10 +25,11 @@ class PerfilServiceTest {
     }
 
     @Test
-    void vacioQuitaElTelefono() {
-        assertNull(PerfilService.celularPeruano(""));
-        assertNull(PerfilService.celularPeruano("   "));
-        assertNull(PerfilService.celularPeruano(null));
+    void elTelefonoEsObligatorio() {
+        for (String vacio : new String[] {"", "   ", null}) {
+            var error = assertThrows(ResponseStatusException.class, () -> PerfilService.celularPeruano(vacio));
+            assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        }
     }
 
     @Test

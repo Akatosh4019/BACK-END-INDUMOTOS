@@ -112,8 +112,8 @@ public class PerfilService {
         return consultar(actor);
     }
 
-    /** Misma regla que Trabajadores (DatosTrabajador.telefono): celular peruano, vacío quita el teléfono. */
-    static String celularPeruano(String telefono) { return DatosTrabajador.telefono(telefono); }
+    /** Misma regla que Trabajadores: celular peruano obligatorio (se puede cambiar, no quitar). */
+    static String celularPeruano(String telefono) { return DatosTrabajador.telefonoObligatorio(telefono); }
 
     private Cuenta verificarClave(String actor, String claveActual) {
         if (claveActual == null || claveActual.isBlank())

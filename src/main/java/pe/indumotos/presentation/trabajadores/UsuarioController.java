@@ -154,7 +154,8 @@ public class UsuarioController {
                 PoliticaSedes.requiereTienda(rol) ? "Elige la tienda donde trabajará" : "Elige la sede donde trabaja");
         String username = request.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         var documento = DatosTrabajador.documento(request.tipoDocumento(), request.documento());
-        String correo = DatosTrabajador.correo(request.correo());
+        String telefono = DatosTrabajador.telefonoObligatorio(request.telefono());
+        String correo = DatosTrabajador.correoGmail(request.correo());
         PoliticaClave.validar(request.clave(), username, request.nombreCompleto());
         boolean debeCambiar = !PoliticaClave.esCuentaCompartida(rol);
         jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor.getName());
@@ -165,7 +166,7 @@ public class UsuarioController {
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT id_usuario FROM usuario WHERE nombre_usuario=?), ?, ?) " +
             "RETURNING id_usuario", Long.class, rolId,
             request.nombreCompleto().trim(), username, encoder.encode(request.clave()),
-            documento.tipo(), documento.numero(), DatosTrabajador.telefono(request.telefono()), correo,
+            documento.tipo(), documento.numero(), telefono, correo,
             actor.getName(), debeCambiar, debeCambiar ? PoliticaClave.venceTemporal() : null);
         sedes.guardar(id, sedesElegidas, request.sedePrincipalId(), rol, actor.getName());
         return ResponseEntity.created(URI.create("/api/v1/usuarios/" + id))

@@ -53,6 +53,28 @@ public final class DatosTrabajador {
         return digitos.substring(0, 3) + " " + digitos.substring(3, 6) + " " + digitos.substring(6);
     }
 
+    /** Al registrar o editar un trabajador el celular es obligatorio (mismo formato que {@link #telefono}). */
+    public static String telefonoObligatorio(String valor) {
+        String telefono = telefono(valor);
+        if (telefono == null) throw invalido("Escribe el celular: 9 dígitos que empiecen con 9");
+        return telefono;
+    }
+
+    /**
+     * Correo obligatorio de Gmail (nombre@gmail.com): letras, números y puntos, sin empezar,
+     * terminar ni repetir el punto. Se guarda en minúsculas.
+     */
+    public static String correoGmail(String valor) {
+        String correo = correo(valor);
+        if (correo == null) throw invalido("Escribe el correo electrónico");
+        if (!esGmail(correo)) throw invalido("El correo debe ser de Gmail, por ejemplo nombre@gmail.com");
+        return correo;
+    }
+
+    static boolean esGmail(String correo) {
+        return correo.matches("[a-z0-9](?:[a-z0-9.]*[a-z0-9])?@gmail\\.com") && !correo.contains("..");
+    }
+
     private static ResponseStatusException invalido(String mensaje) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
     }

@@ -58,5 +58,16 @@ class DatosTrabajadorTest {
         assertThrows(ResponseStatusException.class, () -> DatosTrabajador.telefono("abc"));
     }
 
+    @Test
+    void alRegistrarElCelularYElCorreoDeGmailSonObligatorios() {
+        assertEquals("987 654 321", DatosTrabajador.telefonoObligatorio("987654321"));
+        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.telefonoObligatorio(""));
+        assertThrows(ResponseStatusException.class, () -> DatosTrabajador.telefonoObligatorio("98765432"));
+        assertEquals("ana.perez@gmail.com", DatosTrabajador.correoGmail(" Ana.Perez@Gmail.com "));
+        for (String invalido : new String[] {"", "ana@hotmail.com", "ana@gmail.com.pe", ".ana@gmail.com",
+            "ana.@gmail.com", "ana..perez@gmail.com", "ana perez@gmail.com"})
+            assertThrows(ResponseStatusException.class, () -> DatosTrabajador.correoGmail(invalido), invalido);
+    }
+
     // Qué roles trabajan por tienda se prueba en PoliticaSedesTest.
 }

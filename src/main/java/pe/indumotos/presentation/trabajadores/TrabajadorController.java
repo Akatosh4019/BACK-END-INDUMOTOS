@@ -55,13 +55,16 @@ public class TrabajadorController {
     @Transactional
     public Datos actualizar(@PathVariable long id,@Valid @RequestBody Cambio cambio, Authentication actor) {
         jdbc.queryForObject("SELECT set_config('indumotos.actor', ?, true)", String.class, actor.getName());
-        String anterior=jdbc.query("SELECT nombre_usuario FROM usuario WHERE id_usuario=? FOR UPDATE",
-            rs -> rs.next() ? rs.getString(1) : null,id);
-        if(anterior==null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Trabajador no encontrado");
+        String[] actual=jdbc.query("SELECT nombre_usuario,correo FROM usuario WHERE id_usuario=? FOR UPDATE",
+            rs -> rs.next() ? new String[]{rs.getString(1),rs.getString(2)} : null,id);
+        if(actual==null) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Trabajador no encontrado");
+        String anterior=actual[0];
         String usuario=cambio.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         var documento=DatosTrabajador.documento(cambio.tipoDocumento(),cambio.documento());
-        String telefono=DatosTrabajador.telefono(cambio.telefono());
+        String telefono=DatosTrabajador.telefonoObligatorio(cambio.telefono());
+        // El correo es obligatorio; uno nuevo debe ser de Gmail. El que ya estaba registrado se conserva tal cual.
         String correo=DatosTrabajador.correo(cambio.correo());
+        if(correo==null || !correo.equals(actual[1])) correo=DatosTrabajador.correoGmail(cambio.correo());
         jdbc.update("UPDATE usuario SET nombre_completo=?,nombre_usuario=?,tipo_documento=?,documento=?,telefono=?,correo=?,"+
             "actualizado_en=CURRENT_TIMESTAMP,sesion_version=sesion_version+? WHERE id_usuario=?",
             cambio.nombreCompleto().trim(),usuario,documento.tipo(),documento.numero(),telefono,correo,

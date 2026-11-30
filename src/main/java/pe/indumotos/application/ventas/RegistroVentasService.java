@@ -99,6 +99,7 @@ public class RegistroVentasService {
         jdbc.update("INSERT INTO bitacora_cambio(entidad,entidad_id,accion,datos_antes,datos_despues,actor) VALUES('registro_venta',?,?,?::jsonb,?::jsonb,?)",id,anterior==null?"INSERT":"UPDATE",anterior==null?null:aJson(anterior.datos()),aJson(d),actor);
         return leer(id,c);
     }
+    public Registro detalle(long id,String actor){return leer(id,autorizar(actor));}
     private Registro leer(long id,Cuenta c){
         var rows=jdbc.query("SELECT r.*,u.nombre_usuario,t.nombre AS tienda FROM registro_venta_comercial r JOIN usuario u ON u.id_usuario=r.id_registrador JOIN ubicacion t ON t.id_ubicacion=r.id_tienda WHERE r.id_registro=? AND (? OR r.id_registrador=?)",
             (rs,n)->new Registro(rs.getLong("id_registro"),rs.getLong("id_motocicleta"),rs.getObject("id_solicitud",Long.class),rs.getObject("id_venta",Long.class),rs.getString("nombre_usuario"),rs.getString("tienda"),desdeJson(rs.getString("datos"),Datos.class),desdeJson(rs.getString("moto"),Unidad.class),rs.getString("creado_en"),rs.getString("actualizado_en")),id,c.admin(),c.id());

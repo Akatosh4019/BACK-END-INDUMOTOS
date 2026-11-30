@@ -21,14 +21,18 @@ import java.io.IOException;
 public class DemoDataBootstrap implements ApplicationRunner {
     private final JdbcTemplate jdbc;
     private final String adminUsername;
+    private final boolean cargarEjemplos;
 
-    public DemoDataBootstrap(JdbcTemplate jdbc, @Value("${ADMIN_USERNAME}") String adminUsername) {
+    public DemoDataBootstrap(JdbcTemplate jdbc, @Value("${ADMIN_USERNAME}") String adminUsername,
+        @Value("${indumotos.demo.cargar-ejemplos:false}") boolean cargarEjemplos) {
         this.jdbc = jdbc;
         this.adminUsername = adminUsername;
+        this.cargarEjemplos = cargarEjemplos;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        if(!cargarEjemplos)return;
         jdbc.execute((ConnectionCallback<Void>) connection -> {
             // Pass the configured username as data; never concatenate it into SQL.
             try (PreparedStatement statement = connection.prepareStatement(

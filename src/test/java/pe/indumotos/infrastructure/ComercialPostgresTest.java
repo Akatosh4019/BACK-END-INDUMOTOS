@@ -91,13 +91,18 @@ class ComercialPostgresTest {
         servicio.marcarVista(original.id(),"admin");
         assertThrows(ResponseStatusException.class,()->servicio.editar(editada.id(),false,"Tarde","Cambiar",editada.actualizadaEn(),"sixto"));
     });}
-    @Test void fotoSinCargaNoDevuelveImagenInventada(){caso(id->{assertThrows(ResponseStatusException.class,()->servicio.imagen(id));});}
+    @Test void fotoSinCargaRespondeSinContenidoYNoInventaImagen(){caso(id->{
+        assertNull(servicio.imagen(id));
+        var controlador=new pe.indumotos.presentation.ComercialController(servicio);
+        assertEquals(204,controlador.imagen(id).getStatusCode().value());assertNull(controlador.imagen(id).getBody());
+        assertThrows(ResponseStatusException.class,()->servicio.imagen(99999999));
+    });}
     @Test void filtrosYPreparacionNoInventada(){caso(id->{
         var r=servicio.buscar("RONCO","CITY","GRIS","",0,"sixto");assertEquals(1,r.totalElementos());
-        assertEquals(id,r.items().getFirst().id());assertEquals("SIN_CONFIRMAR",r.items().getFirst().preparacion());
+        assertEquals(id,r.items().getFirst().id());assertEquals("EN_CAJA",r.items().getFirst().preparacion());
         assertEquals(1,servicio.buscar("","","","1234",0,"sixto").totalElementos());
         assertEquals(0,servicio.buscar("","","","9999",0,"sixto").totalElementos());
-        assertThrows(ResponseStatusException.class,()->servicio.buscar("","","","",0,"sixto"));
+        assertEquals(1,servicio.buscar("","","","",0,"sixto").totalElementos());
     });}
     @Test void solicitudNoReservaInventarioYEvitaDuplicadosPropios(){caso(id->{
         var primera=servicio.crear(id,false,"Cliente interesado","sixto");
@@ -157,6 +162,7 @@ class ComercialPostgresTest {
     });}
     @Test void armadoExigeCajaMecanicoAutorizadoYNoDuplica(){caso(id->{
         long mecanico=jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE nombre_usuario='moises'",Long.class);
+        jdbc.update("INSERT INTO preparacion_motocicleta_evento(id_motocicleta,estado,motivo,id_actor) SELECT ?,'ARMADA','Ya preparada',id_usuario FROM usuario WHERE nombre_usuario='admin'",id);
         assertThrows(ResponseStatusException.class,()->servicio.pedirArmado(id,mecanico,"","admin"));
         long admin=jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE nombre_usuario='admin'",Long.class);
         jdbc.update("INSERT INTO preparacion_motocicleta_evento(id_motocicleta,estado,motivo,id_actor) VALUES(?,'EN_CAJA','Verificada',?)",id,admin);
@@ -269,6 +275,43 @@ class ComercialPostgresTest {
         assertThrows(ResponseStatusException.class,()->s.avanzar(p.id(),new pe.indumotos.application.EnsamblajeService.Cambio("PENDIENTE",terminado.estado(),terminado.actualizadoEn(),false,""),"moises"));
         s.avanzar(p.id(),new pe.indumotos.application.EnsamblajeService.Cambio("PENDIENTE",terminado.estado(),terminado.actualizadoEn(),false,"Marqué terminada por error"),"moises");
         assertEquals("EN_ESPERA",servicio.moto(id,"admin").preparacion());assertEquals(4,s.historial(p.id(),"moises").size());assertEquals("PENDIENTE",s.listar("moises").getFirst().estado());
+    });}
+
+    @Test void inventarioInicialParaTodosLosRolesConBuscador(){caso(id->{
+        jdbc.update("INSERT INTO usuario(id_rol,nombre_completo,nombre_usuario,clave_hash) SELECT id_rol,'Cristian','cristian','hash' FROM rol WHERE codigo='FACTURACION'");
+        assertEquals(1,servicio.buscar("","","","",0,"cristian").totalElementos());
+        assertEquals(1,servicio.buscar("","","","",0,"sixto").totalElementos());
+    });}
+    @Test void adjuntosSeGuardanConVentaYConservanPermisos(){caso(id->{
+        var archivos=new pe.indumotos.application.ventas.AdjuntosVentaService(jdbc,registroVentas());
+        var pdf=new org.springframework.mock.web.MockMultipartFile("archivos","pago.pdf","application/pdf","%PDF-1.7\ncomprobante".getBytes());
+        var entrada=entradaVenta(id,UUID.randomUUID(),datosVenta("EN_PROCESO","Cliente ficticio"),false);
+        var r=archivos.guardar(null,entrada,java.util.List.of(),java.util.List.of(pdf),"admin");
+        var lista=archivos.listar(r.id(),"admin");assertEquals(1,lista.size());assertEquals("pago.pdf",lista.getFirst().nombre());
+        assertArrayEquals("%PDF-1.7\ncomprobante".getBytes(),archivos.descargar(r.id(),lista.getFirst().id(),"admin").contenido());
+        assertThrows(ResponseStatusException.class,()->archivos.listar(r.id(),"sixto"));
+        assertThrows(ResponseStatusException.class,()->archivos.guardar(r.id(),entrada,java.util.List.of(999999L),java.util.List.of(),"admin"));
+        archivos.guardar(r.id(),entrada,java.util.List.of(lista.getFirst().id()),java.util.List.of(),"admin");assertEquals(1,archivos.listar(r.id(),"admin").size());
+        archivos.guardar(r.id(),entrada,java.util.List.of(),java.util.List.of(),"admin");assertTrue(archivos.listar(r.id(),"admin").isEmpty());
+    });}
+    @Test void adjuntosInvalidosNoCreanVenta(){caso(id->{
+        var archivos=new pe.indumotos.application.ventas.AdjuntosVentaService(jdbc,registroVentas());
+        var falso=new org.springframework.mock.web.MockMultipartFile("archivos","foto.png","image/png","no es una imagen".getBytes());
+        var entrada=entradaVenta(id,UUID.randomUUID(),datosVenta("FINALIZADO","Cliente ficticio"),true);
+        assertThrows(ResponseStatusException.class,()->archivos.guardar(null,entrada,java.util.List.of(),java.util.List.of(falso),"admin"));
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM registro_venta_comercial",Integer.class));
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM venta_motocicleta",Integer.class));
+        assertThrows(ResponseStatusException.class,()->archivos.guardar(null,entrada,java.util.List.of(),java.util.List.of(falso,falso,falso,falso,falso),"admin"));
+    });}
+
+    @Test void fichaNuevaQuedaEnCajaDisponibleYSePuedeSolicitarEnsamblaje(){caso(id->{
+        assertEquals("EN_CAJA",servicio.moto(id,"sixto").preparacion());
+        assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM preparacion_motocicleta_evento WHERE id_motocicleta=?",Integer.class,id));
+        jdbc.update("UPDATE motocicleta SET color='ROJO' WHERE id_motocicleta=?",id);
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM preparacion_motocicleta_evento WHERE id_motocicleta=?",Integer.class,id));
+        var pedido=ensamblaje().crear(new pe.indumotos.application.EnsamblajeService.Entrada(id,"MOISES","",null),"admin");
+        assertNotNull(pedido);assertEquals("EN_CAJA",servicio.moto(id,"sixto").preparacion());
     });}
 
 }

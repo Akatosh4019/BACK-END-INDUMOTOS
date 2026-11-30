@@ -26,6 +26,7 @@ public class ComercialController {
     @GetMapping("/ubicaciones") public List<ComercialService.Sede> ubicaciones() {return servicio.ubicacionesBusqueda();}
     @GetMapping("/motos/{id}/imagen") public ResponseEntity<byte[]> imagen(@PathVariable long id) {
         var foto=servicio.imagen(id);
+        if(foto==null)return ResponseEntity.noContent().cacheControl(org.springframework.http.CacheControl.noCache()).build();
         return ResponseEntity.ok().contentType(org.springframework.http.MediaType.parseMediaType(foto.mime())).cacheControl(org.springframework.http.CacheControl.noCache()).body(foto.bytes());
     }
     @PutMapping("/solicitudes/{id}") public ComercialService.Solicitud editar(@PathVariable long id,@RequestBody Edicion d,Authentication a) {

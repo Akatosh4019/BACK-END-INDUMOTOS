@@ -1,5 +1,7 @@
 package pe.indumotos.trabajadores.application.port.out;
 
+import pe.indumotos.trabajadores.application.port.in.GestionarCuentasUseCase.EventoEstado;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -7,9 +9,6 @@ import java.util.List;
 public interface CuentaRepository {
     record Cuenta(long id, String nombreCompleto, String nombreUsuario, String rolCodigo, String rolNombre,
         String estado, String tiendaNombre, OffsetDateTime creadoEn, OffsetDateTime actualizadoEn) {}
-
-    record EventoEstado(String estadoAnterior, String estadoNuevo, String motivo, String actor,
-        OffsetDateTime fecha) {}
 
     Cuenta buscar(long id);
 

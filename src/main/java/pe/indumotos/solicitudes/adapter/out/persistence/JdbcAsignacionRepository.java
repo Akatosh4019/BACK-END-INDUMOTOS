@@ -1,5 +1,7 @@
 package pe.indumotos.solicitudes.adapter.out.persistence;
 
+import pe.indumotos.solicitudes.application.port.in.GestionarAsignacionesUseCase.Candidata;
+import pe.indumotos.solicitudes.application.port.in.GestionarAsignacionesUseCase.Unidad;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;

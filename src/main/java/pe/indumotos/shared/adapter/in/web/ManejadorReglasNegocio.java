@@ -15,12 +15,14 @@ public class ManejadorReglasNegocio {
         return ResponseEntity.status(estado(ex.motivo())).body(Map.of("error", ex.getMessage()));
     }
 
-    static HttpStatus estado(ReglaNegocioException.Motivo motivo) {
+    public static HttpStatus estado(ReglaNegocioException.Motivo motivo) {
         return switch (motivo) {
             case INVALIDO -> HttpStatus.BAD_REQUEST;
             case PROHIBIDO -> HttpStatus.FORBIDDEN;
             case NO_ENCONTRADO -> HttpStatus.NOT_FOUND;
             case CONFLICTO -> HttpStatus.CONFLICT;
+            case NO_PROCESABLE -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case NO_DISPONIBLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
     }
 }

@@ -33,10 +33,10 @@ class ComercialPostgresTest {
             System.getenv("COMERCIAL_TEST_DB_USER"),System.getenv("COMERCIAL_TEST_DB_PASSWORD"));
         Flyway.configure().dataSource(ds).schemas(schema).locations("classpath:db/migration").load().migrate();
         jdbc=new JdbcTemplate(ds);tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
-        disponibilidad=new DisponibilidadService(jdbc);
+        disponibilidad=new DisponibilidadService(new pe.indumotos.inventario.adapter.out.persistence.JdbcDisponibilidadRepository(jdbc));
         servicio=new SolicitudesVentaService(new JdbcSolicitudVentaRepository(jdbc),new DisponibilidadInventarioAdapter(disponibilidad),
-            new PermisosSeguridadAdapter(new PermisoService(new JdbcPermisoRepository(jdbc))),
-            new PreparacionInventarioAdapter(new PreparacionMotos(jdbc)),new VentasTiendaService(new JdbcVentaRepository(jdbc)));
+            new PermisosSeguridadAdapter(new PermisoService(new JdbcPermisoRepository(jdbc), actor -> {})),
+            new PreparacionInventarioAdapter(new PreparacionMotos(new pe.indumotos.inventario.adapter.out.persistence.JdbcPreparacionRepository(jdbc))),new VentasTiendaService(new JdbcVentaRepository(jdbc)));
     }
     @AfterAll void limpiar(){if(jdbc!=null&&schema.matches("prueba_comercial_[a-f0-9]+"))jdbc.execute("DROP SCHEMA "+schema+" CASCADE");}
     private void caso(java.util.function.LongConsumer prueba) {

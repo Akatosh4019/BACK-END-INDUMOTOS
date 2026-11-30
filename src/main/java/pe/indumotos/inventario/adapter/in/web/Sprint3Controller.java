@@ -14,15 +14,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import pe.indumotos.inventario.application.service.DiferenciasService;
-import pe.indumotos.inventario.application.service.DisponibilidadService;
+import pe.indumotos.inventario.application.port.in.DiferenciasUseCase;
+import pe.indumotos.inventario.application.port.in.DisponibilidadUseCase;
 
 @RestController
 @RequestMapping("/api/v1")
 public class Sprint3Controller {
-    private final DisponibilidadService disponibilidad;
-    private final DiferenciasService diferencias;
-    public Sprint3Controller(DisponibilidadService disponibilidad,DiferenciasService diferencias){
+    private final DisponibilidadUseCase disponibilidad;
+    private final DiferenciasUseCase diferencias;
+    public Sprint3Controller(DisponibilidadUseCase disponibilidad,DiferenciasUseCase diferencias){
         this.disponibilidad=disponibilidad;this.diferencias=diferencias;
     }
     public record Cambio(@NotBlank String estado,@NotBlank @Size(max=500) String motivo) {}
@@ -34,21 +34,21 @@ public class Sprint3Controller {
         @NotBlank @Size(max=1000) String resolucion) {}
 
     @GetMapping("/disponibilidad")
-    public DisponibilidadService.Pagina buscar(@RequestParam String chasis,
+    public DisponibilidadUseCase.Pagina buscar(@RequestParam String chasis,
         @RequestParam(defaultValue="0") int pagina){return disponibilidad.buscar(chasis,pagina);}
     @GetMapping("/motocicletas/{id}/disponibilidad")
-    public DisponibilidadService.Unidad consultar(@PathVariable long id){return disponibilidad.consultar(id);}
+    public DisponibilidadUseCase.Unidad consultar(@PathVariable long id){return disponibilidad.consultar(id);}
     @GetMapping("/motocicletas/{id}/disponibilidad/historial")
-    public java.util.List<DisponibilidadService.Evento> historial(@PathVariable long id){
+    public java.util.List<DisponibilidadUseCase.Evento> historial(@PathVariable long id){
         return disponibilidad.historial(id);
     }
     @PostMapping("/motocicletas/{id}/disponibilidad")
-    public DisponibilidadService.Unidad cambiar(@PathVariable long id,
+    public DisponibilidadUseCase.Unidad cambiar(@PathVariable long id,
         @Valid @RequestBody Cambio cambio,Authentication actor){
         return disponibilidad.cambiar(id,cambio.estado(),cambio.motivo(),actor.getName());
     }
     @GetMapping("/diferencias")
-    public DiferenciasService.Pagina listar(@RequestParam(defaultValue="PENDIENTE") String estado,
+    public DiferenciasUseCase.Pagina listar(@RequestParam(defaultValue="PENDIENTE") String estado,
         @RequestParam(defaultValue="0") int pagina,Authentication actor){
         return diferencias.listar(actor.getName(),estado,pagina);
     }

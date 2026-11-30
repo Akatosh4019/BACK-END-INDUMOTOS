@@ -1,5 +1,8 @@
 package pe.indumotos.llegadas.adapter.out.persistence;
 
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.EmptyResultDataAccessException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -21,20 +24,39 @@ public class JdbcLlegadaRepository implements LlegadaRepository {
     @Override
     public Llegada guardar(String numeroGuia, String receptorUsuario, int declarada,
         int recibida, String observacion) {
-        return jdbc.queryForObject(
+        try {
+            return jdbc.queryForObject(
             "WITH nueva AS (INSERT INTO llegada " +
             "(numero_guia, id_receptor, cantidad_declarada, cantidad_recibida, observacion) " +
             "SELECT ?, u.id_usuario, ?, ?, ? FROM usuario u WHERE u.nombre_usuario = ? AND u.estado = 'ACTIVO' " +
             "RETURNING id_llegada, numero_guia, fecha_llegada, id_receptor, cantidad_declarada, cantidad_recibida, observacion, estado_registro) " +
             "SELECT n.*, u.nombre_usuario FROM nueva n JOIN usuario u ON u.id_usuario = n.id_receptor",
             this::mapear, numeroGuia, declarada, recibida, observacion, receptorUsuario);
+        } catch (DuplicateKeyException e) {
+            throw ReglaNegocioException.conflicto("Ya existe una guía activa con ese número.");
+        } catch (EmptyResultDataAccessException e) {
+            throw ReglaNegocioException.noEncontrado("Cuenta no disponible para registrar la llegada");
+        }
     }
 
     @Override
     public Llegada buscarPorId(long id) {
-        return jdbc.queryForObject(
-            "SELECT l.*, u.nombre_usuario FROM llegada l JOIN usuario u ON u.id_usuario = l.id_receptor " +
-            "WHERE l.id_llegada = ?", this::mapear, id);
+        try {
+            return jdbc.queryForObject(
+                "SELECT l.*, u.nombre_usuario FROM llegada l JOIN usuario u ON u.id_usuario = l.id_receptor " +
+                "WHERE l.id_llegada = ?", this::mapear, id);
+        } catch (EmptyResultDataAccessException e) {
+            throw ReglaNegocioException.noEncontrado("Llegada no encontrada");
+        }
+    }
+
+    @Override
+    public java.util.Optional<Confirmacion> confirmacion(long llegadaId) {
+        return java.util.Optional.ofNullable(jdbc.query(
+            "SELECT u.nombre_usuario, r.terminado_en FROM registro_guia r " +
+            "LEFT JOIN usuario u ON u.id_usuario=r.terminado_por WHERE r.id_llegada=? AND r.terminado_en IS NOT NULL",
+            rs -> rs.next() ? new Confirmacion(rs.getString(1), rs.getObject(2, java.time.OffsetDateTime.class)) : null,
+            llegadaId));
     }
 
     @Override

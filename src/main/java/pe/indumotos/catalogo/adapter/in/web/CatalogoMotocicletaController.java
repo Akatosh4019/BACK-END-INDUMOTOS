@@ -19,30 +19,30 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.catalogo.application.service.CatalogoMotocicletas;
+import pe.indumotos.catalogo.application.port.in.CatalogoMotocicletasUseCase;
 
 @RestController
 @RequestMapping("/api/v1/catalogo-motocicletas")
 public class CatalogoMotocicletaController {
-    private final CatalogoMotocicletas catalogo;
-    public CatalogoMotocicletaController(CatalogoMotocicletas catalogo) { this.catalogo = catalogo; }
+    private final CatalogoMotocicletasUseCase catalogo;
+    public CatalogoMotocicletaController(CatalogoMotocicletasUseCase catalogo) { this.catalogo = catalogo; }
 
     public record NuevaOpcion(@NotBlank @Size(max=120) String marca,
         @NotBlank @Size(max=120) String modelo, @NotBlank @Size(max=120) String color) {}
     public record CambioEstado(@NotNull Boolean activo) {}
 
     @GetMapping
-    public List<CatalogoMotocicletas.Opcion> listar() { return catalogo.listar(); }
+    public List<CatalogoMotocicletasUseCase.Opcion> listar() { return catalogo.listar(); }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CatalogoMotocicletas.Opcion agregar(@Valid @RequestBody NuevaOpcion datos,
+    public CatalogoMotocicletasUseCase.Opcion agregar(@Valid @RequestBody NuevaOpcion datos,
         Authentication usuario) {
         return catalogo.agregar(datos.marca(), datos.modelo(), datos.color(), usuario.getName());
     }
 
     @PutMapping("/{id}/estado")
-    public CatalogoMotocicletas.Opcion cambiarEstado(@PathVariable long id,
+    public CatalogoMotocicletasUseCase.Opcion cambiarEstado(@PathVariable long id,
         @Valid @RequestBody CambioEstado datos, Authentication usuario) {
         return catalogo.cambiarEstado(id, datos.activo(), usuario.getName());
     }

@@ -21,13 +21,14 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 /** Recuperación de acceso con aprobación de Administración y contraseña temporal (sin correo). */
 class RecuperacionAccesoTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final RecuperacionAcceso servicio = new RecuperacionAcceso(jdbc, encoder);
+    private final RecuperacionAcceso servicio = new RecuperacionAcceso(
+        new pe.indumotos.seguridad.adapter.out.persistence.JdbcRecuperacionAccesoRepository(jdbc), encoder);
 
     @SuppressWarnings("unchecked")
     private void cuenta(String usuario, Object[] datos) {
@@ -107,15 +108,15 @@ class RecuperacionAccesoTest {
     void nadieApruebaSuPropiaSolicitud() {
         pendiente(6L, 1L, OffsetDateTime.now());
         actor("admin", 1L);
-        var e = assertThrows(ResponseStatusException.class, () -> servicio.aprobar(6L, "admin"));
-        assertTrue(e.getReason().contains("propia"));
+        var e = assertThrows(ReglaNegocioException.class, () -> servicio.aprobar(6L, "admin"));
+        assertTrue(e.getMessage().contains("propia"));
     }
 
     @Test
     void unaSolicitudVencidaNoSePuedeAprobar() {
         pendiente(8L, 7L, OffsetDateTime.now().minusHours(25));
-        var e = assertThrows(ResponseStatusException.class, () -> servicio.aprobar(8L, "admin"));
-        assertTrue(e.getReason().contains("venció"));
+        var e = assertThrows(ReglaNegocioException.class, () -> servicio.aprobar(8L, "admin"));
+        assertTrue(e.getMessage().contains("venció"));
     }
 
     @Test

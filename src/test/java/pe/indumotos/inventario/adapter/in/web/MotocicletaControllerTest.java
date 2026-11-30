@@ -23,8 +23,7 @@ class MotocicletaControllerTest {
             "MOTOR-0001", "000123", "004", "admin")).thenReturn(moto);
         var controller = new MotocicletaController(registrar,
             mock(pe.indumotos.seguridad.application.service.PermisoService.class),
-            mock(ConsultarMotocicletasFiltradas.class), mock(pe.indumotos.inventario.application.service.EditarMotocicleta.class),
-            mock(org.springframework.jdbc.core.JdbcTemplate.class));
+            mock(ConsultarMotocicletasFiltradas.class), mock(pe.indumotos.inventario.application.service.EditarMotocicleta.class));
         var auth = UsernamePasswordAuthenticationToken.authenticated(
             "admin", null, java.util.List.of());
 
@@ -48,8 +47,7 @@ class MotocicletaControllerTest {
         when(consulta.consultar("RONCO", null, "ROJO", null, null, 2L, 0, 20)).thenReturn(esperado);
         var controller = new MotocicletaController(registrar,
             mock(pe.indumotos.seguridad.application.service.PermisoService.class), consulta,
-            mock(pe.indumotos.inventario.application.service.EditarMotocicleta.class),
-            mock(org.springframework.jdbc.core.JdbcTemplate.class));
+            mock(pe.indumotos.inventario.application.service.EditarMotocicleta.class));
 
         var respuesta = controller.listar("RONCO", null, "ROJO", null, null, 2L, 0, 20);
 

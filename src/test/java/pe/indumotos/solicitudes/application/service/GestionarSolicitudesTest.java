@@ -1,12 +1,13 @@
 package pe.indumotos.solicitudes.application.service;
 
+import pe.indumotos.solicitudes.application.port.in.GestionarSolicitudesUseCase;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.solicitudes.application.port.out.SolicitudRepository;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.shared.domain.ReglaNegocioException.Motivo;
 
 class GestionarSolicitudesTest {
     private final SolicitudRepository repository = mock(SolicitudRepository.class);
@@ -15,27 +16,27 @@ class GestionarSolicitudesTest {
     @Test
     void noPermiteSolicitudSinRenglones() {
         when(repository.destinoActivo(1)).thenReturn(true);
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.crear(1, null, List.of(), "comercial"));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(Motivo.INVALIDO, error.motivo());
         verify(repository, never()).guardar(anyLong(), any(), anyString(), anyList());
     }
 
     @Test
     void rechazaCantidadNoPositiva() {
         when(repository.destinoActivo(1)).thenReturn(true);
-        var error = assertThrows(ResponseStatusException.class,
-            () -> servicio.crear(1, null, List.of(new SolicitudRepository.NuevaLinea("Marca","Modelo","Azul",0)),
+        var error = assertThrows(ReglaNegocioException.class,
+            () -> servicio.crear(1, null, List.of(new GestionarSolicitudesUseCase.NuevaLinea("Marca","Modelo","Azul",0)),
                 "comercial"));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(Motivo.INVALIDO, error.motivo());
     }
 
     @Test
     void rechazaDestinoInactivo() {
-        var error = assertThrows(ResponseStatusException.class,
-            () -> servicio.crear(1, null, List.of(new SolicitudRepository.NuevaLinea("Marca","Modelo","Azul",1)),
+        var error = assertThrows(ReglaNegocioException.class,
+            () -> servicio.crear(1, null, List.of(new GestionarSolicitudesUseCase.NuevaLinea("Marca","Modelo","Azul",1)),
                 "comercial"));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(Motivo.INVALIDO, error.motivo());
         verify(repository, never()).guardar(anyLong(), any(), anyString(), anyList());
     }
 
@@ -44,40 +45,40 @@ class GestionarSolicitudesTest {
         when(repository.destinoActivo(1)).thenReturn(true);
         when(repository.combinacionRegistrada(anyString(),anyString(),anyString())).thenReturn(true);
         servicio.crear(1, " urgente ", List.of(
-            new SolicitudRepository.NuevaLinea(" M "," X "," Rojo ",2),
-            new SolicitudRepository.NuevaLinea("N","Y","Azul",1)), "comercial");
+            new GestionarSolicitudesUseCase.NuevaLinea(" M "," X "," Rojo ",2),
+            new GestionarSolicitudesUseCase.NuevaLinea("N","Y","Azul",1)), "comercial");
         verify(repository).guardar(eq(1L), eq("urgente"), eq("comercial"),
-            eq(List.of(new SolicitudRepository.NuevaLinea("M","X","Rojo",2),
-                new SolicitudRepository.NuevaLinea("N","Y","Azul",1))));
+            eq(List.of(new GestionarSolicitudesUseCase.NuevaLinea("M","X","Rojo",2),
+                new GestionarSolicitudesUseCase.NuevaLinea("N","Y","Azul",1))));
     }
 
     @Test
     void rechazaCombinacionQueNoExisteEnFichas() {
         when(repository.destinoActivo(1)).thenReturn(true);
-        var error = assertThrows(ResponseStatusException.class,
-            () -> servicio.crear(1, null, List.of(new SolicitudRepository.NuevaLinea("Marca","Modelo","Azul",1)), "comercial"));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        var error = assertThrows(ReglaNegocioException.class,
+            () -> servicio.crear(1, null, List.of(new GestionarSolicitudesUseCase.NuevaLinea("Marca","Modelo","Azul",1)), "comercial"));
+        assertEquals(Motivo.INVALIDO, error.motivo());
         verify(repository, never()).guardar(anyLong(), any(), anyString(), anyList());
     }
 
-    private final List<SolicitudRepository.NuevaLinea> lineas =
-        List.of(new SolicitudRepository.NuevaLinea(" Honda ", "CB 190R", "Rojo", 2));
+    private final List<GestionarSolicitudesUseCase.NuevaLinea> lineas =
+        List.of(new GestionarSolicitudesUseCase.NuevaLinea(" Honda ", "CB 190R", "Rojo", 2));
 
     @Test
     void soloSeEditaUnaSolicitudPendiente() {
         when(repository.bloquear(5)).thenReturn(new SolicitudRepository.Bloqueada("EN_PREPARACION", "comercial", 1));
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.editar(5, 1, null, lineas, "comercial"));
-        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(Motivo.CONFLICTO, error.motivo());
         verify(repository, never()).reemplazar(anyLong(), anyLong(), any(), anyList());
     }
 
     @Test
     void otraCuentaNoAdministradoraNoPuedeEditar() {
         when(repository.bloquear(5)).thenReturn(new SolicitudRepository.Bloqueada("PENDIENTE", "comercial", 1));
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.editar(5, 1, null, lineas, "otra"));
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        assertEquals(Motivo.PROHIBIDO, error.motivo());
         verify(repository, never()).registrarEdicion(anyLong(), anyString());
     }
 
@@ -90,7 +91,7 @@ class GestionarSolicitudesTest {
         var orden = inOrder(repository);
         orden.verify(repository).registrarEdicion(5, "COMERCIAL");
         orden.verify(repository).reemplazar(5, 2, null,
-            List.of(new SolicitudRepository.NuevaLinea("Honda", "CB 190R", "Rojo", 2)));
+            List.of(new GestionarSolicitudesUseCase.NuevaLinea("Honda", "CB 190R", "Rojo", 2)));
     }
 
     @Test
@@ -107,16 +108,16 @@ class GestionarSolicitudesTest {
     void combinacionInactivaNoSePuedeSolicitar() {
         when(repository.destinoActivo(1)).thenReturn(true);
         when(repository.combinacionRegistrada(anyString(), anyString(), anyString())).thenReturn(false);
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.crear(1, null, lineas, "comercial"));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-        assertTrue(error.getReason().contains("activa del catálogo"));
+        assertEquals(Motivo.INVALIDO, error.motivo());
+        assertTrue(error.getMessage().contains("activa del catálogo"));
     }
 
     @Test
     void busquedaRechazaEstadoDesconocido() {
-        var error = assertThrows(ResponseStatusException.class, () -> servicio.buscar("", "PERDIDA", 0, 10));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        var error = assertThrows(ReglaNegocioException.class, () -> servicio.buscar("", "PERDIDA", 0, 10));
+        assertEquals(Motivo.INVALIDO, error.motivo());
         verify(repository, never()).filtrar(any(), any(), anyInt(), anyInt());
     }
 

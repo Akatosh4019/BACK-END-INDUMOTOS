@@ -4,8 +4,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
-import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -20,17 +18,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.llegadas.application.port.out.GuiaLlegadaRepository;
-import pe.indumotos.llegadas.application.service.RegistrarGuiaLlegada;
-import pe.indumotos.llegadas.application.service.RegistrarLlegada;
+import pe.indumotos.llegadas.application.port.in.RegistrarGuiaLlegadaUseCase;
+import pe.indumotos.llegadas.application.port.in.RegistrarLlegadaUseCase;
 import pe.indumotos.llegadas.domain.Llegada;
 
 @RestController
 @RequestMapping("/api/v1/llegadas")
 public class GuiaLlegadaController {
-    private final RegistrarGuiaLlegada guias;
+    private final RegistrarGuiaLlegadaUseCase guias;
 
-    public GuiaLlegadaController(RegistrarGuiaLlegada guias) { this.guias = guias; }
+    public GuiaLlegadaController(RegistrarGuiaLlegadaUseCase guias) { this.guias = guias; }
 
     @PostMapping(path = {"", "/con-guia"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Llegada> registrar(@RequestParam String numeroGuia,
@@ -38,15 +35,15 @@ public class GuiaLlegadaController {
         @RequestParam(required = false) String observacion,
         @RequestParam("imagenes") List<MultipartFile> imagenes, Authentication authentication)
         throws IOException {
-        if (imagenes.size() < 1 || imagenes.size() > RegistrarGuiaLlegada.MAX_IMAGENES)
+        if (imagenes.size() < 1 || imagenes.size() > RegistrarGuiaLlegadaUseCase.MAX_IMAGENES)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Adjunta entre una y tres fotos de la guía.");
         for (MultipartFile imagen : imagenes) {
-            if (imagen.isEmpty() || imagen.getSize() > RegistrarGuiaLlegada.MAX_BYTES)
+            if (imagen.isEmpty() || imagen.getSize() > RegistrarGuiaLlegadaUseCase.MAX_BYTES)
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cada foto debe pesar hasta 5 MB.");
         }
-        List<RegistrarGuiaLlegada.ImagenNueva> archivos = imagenes.stream().map(imagen -> {
+        List<RegistrarGuiaLlegadaUseCase.ImagenNueva> archivos = imagenes.stream().map(imagen -> {
             try {
-                return new RegistrarGuiaLlegada.ImagenNueva(imagen.getOriginalFilename(),
+                return new RegistrarGuiaLlegadaUseCase.ImagenNueva(imagen.getOriginalFilename(),
                     imagen.getContentType(), imagen.getBytes());
             } catch (IOException ex) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo leer una foto de la guía.", ex);
@@ -58,24 +55,20 @@ public class GuiaLlegadaController {
     }
 
     @GetMapping("/{llegadaId}/guias")
-    public List<GuiaLlegadaRepository.Resumen> listar(@PathVariable long llegadaId) {
+    public List<RegistrarGuiaLlegadaUseCase.Resumen> listar(@PathVariable long llegadaId) {
         return guias.listar(llegadaId);
     }
 
     @GetMapping("/{llegadaId}/guias/{imagenId}")
     public ResponseEntity<byte[]> imagen(@PathVariable long llegadaId, @PathVariable long imagenId) {
-        GuiaLlegadaRepository.Imagen imagen = guias.consultar(llegadaId, imagenId);
+        RegistrarGuiaLlegadaUseCase.Imagen imagen = guias.consultar(llegadaId, imagenId);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(imagen.tipoMime()))
             .cacheControl(CacheControl.noStore()).body(imagen.contenido());
     }
 
-    @ExceptionHandler({EmptyResultDataAccessException.class})
-    public ResponseEntity<Map<String, String>> noEncontrado() {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Guía o llegada no encontrada"));
-    }
 
-    @ExceptionHandler(RegistrarLlegada.DatosInvalidos.class)
-    public ResponseEntity<Map<String, Object>> datosInvalidos(RegistrarLlegada.DatosInvalidos ex) {
+    @ExceptionHandler(RegistrarLlegadaUseCase.DatosInvalidos.class)
+    public ResponseEntity<Map<String, Object>> datosInvalidos(RegistrarLlegadaUseCase.DatosInvalidos ex) {
         return ResponseEntity.badRequest().body(Map.of("error", "Revisa los datos de la llegada.",
             "errores", ex.errores()));
     }
@@ -86,9 +79,4 @@ public class GuiaLlegadaController {
             ex.getReason() == null ? "Archivo inválido" : ex.getReason()));
     }
 
-    @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<Map<String, String>> duplicada() {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(Map.of("error", "Ya existe una guía activa con ese número."));
-    }
 }

@@ -11,17 +11,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.http.HttpStatus;
-import pe.indumotos.llegadas.application.service.RegistrarLlegada;
+import pe.indumotos.llegadas.application.port.in.RegistrarLlegadaUseCase;
 import pe.indumotos.llegadas.domain.Llegada;
 
 @RestController
 @RequestMapping("/api/v1/llegadas")
 public class LlegadaController {
-    private final RegistrarLlegada registrar;
+    private final RegistrarLlegadaUseCase registrar;
 
-    public LlegadaController(RegistrarLlegada registrar) {
+    public LlegadaController(RegistrarLlegadaUseCase registrar) {
         this.registrar = registrar;
     }
 
@@ -36,7 +34,7 @@ public class LlegadaController {
     }
 
     @GetMapping("/pagina")
-    public RegistrarLlegada.PaginaLlegadas listar(@RequestParam(defaultValue="") String numeroGuia,
+    public RegistrarLlegadaUseCase.PaginaLlegadas listar(@RequestParam(defaultValue="") String numeroGuia,
         @RequestParam(defaultValue="0") int pagina,
         @RequestParam(defaultValue="") String estado,
         @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate fecha,
@@ -45,8 +43,8 @@ public class LlegadaController {
         return registrar.listar(numeroGuia, pagina, estado, fecha, cantidad, receptor);
     }
 
-    @ExceptionHandler(RegistrarLlegada.DatosInvalidos.class)
-    public ResponseEntity<Map<String, Object>> invalidos(RegistrarLlegada.DatosInvalidos ex) {
+    @ExceptionHandler(RegistrarLlegadaUseCase.DatosInvalidos.class)
+    public ResponseEntity<Map<String, Object>> invalidos(RegistrarLlegadaUseCase.DatosInvalidos ex) {
         return respuestaInvalida(ex.errores());
     }
 
@@ -56,8 +54,4 @@ public class LlegadaController {
             "campos", errores.keySet().stream().sorted().toList(), "errores", errores));
     }
 
-    @ExceptionHandler(EmptyResultDataAccessException.class)
-    public ResponseEntity<Map<String, String>> noEncontrado() {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Llegada no encontrada"));
-    }
 }

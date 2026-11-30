@@ -8,17 +8,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.reportes.application.service.RotacionService;
-import pe.indumotos.reportes.application.service.ReportesService;
+import pe.indumotos.reportes.application.port.in.RotacionUseCase;
+import pe.indumotos.reportes.application.port.in.ReportesUseCase;
 
 /** Análisis → Reportes. Solo lectura; requiere REPORTES_CONSULTAR (reservado para Administración). */
 @RestController
 @RequestMapping("/api/v1/reportes")
 public class ReporteController {
-    private final ReportesService reportes;
-    private final RotacionService rotacion;
+    private final ReportesUseCase reportes;
+    private final RotacionUseCase rotacion;
 
-    public ReporteController(ReportesService reportes, RotacionService rotacion) {
+    public ReporteController(ReportesUseCase reportes, RotacionUseCase rotacion) {
         this.reportes = reportes; this.rotacion = rotacion;
     }
 
@@ -27,15 +27,15 @@ public class ReporteController {
      * Sin {@code tiendaId} es de toda la empresa y avisa en qué tiendas falta cada modelo de alta rotación.
      */
     @GetMapping("/rotacion")
-    public RotacionService.ReporteRotacion rotacion(@RequestParam(required = false) Integer dias,
+    public RotacionUseCase.ReporteRotacion rotacion(@RequestParam(required = false) Integer dias,
                                                     @RequestParam(required = false) Long tiendaId) {
-        return rotacion.reporte(RotacionService.ventana(dias), tiendaId);
+        return rotacion.reporte(dias, tiendaId);
     }
 
     /** Ventas del periodo (SEMANA, MES o ANIO) y stock actual por modelo. */
     @GetMapping("/ventas")
-    public ReportesService.ReporteVentas ventas(@RequestParam(defaultValue = "MES") String periodo) {
-        return reportes.ventas(ReportesService.periodo(periodo));
+    public ReportesUseCase.ReporteVentas ventas(@RequestParam(defaultValue = "MES") String periodo) {
+        return reportes.ventas(periodo);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

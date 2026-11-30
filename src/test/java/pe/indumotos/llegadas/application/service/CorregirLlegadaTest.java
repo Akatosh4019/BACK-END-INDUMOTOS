@@ -7,28 +7,28 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.shared.domain.ReglaNegocioException.Motivo;
 
 class CorregirLlegadaTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final RegistrarGuiaLlegada imagenes = mock(RegistrarGuiaLlegada.class);
-    private final CorregirLlegada servicio = new CorregirLlegada(jdbc, imagenes);
+    private final CorregirLlegada servicio = new CorregirLlegada(new pe.indumotos.llegadas.adapter.out.persistence.JdbcCorreccionLlegadaRepository(jdbc));
 
     @Test
     void exigeMotivoAntesDeRetirar() {
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.retirar(8, "duplicado", "almacen"));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(Motivo.INVALIDO, error.motivo());
         verifyNoInteractions(jdbc);
     }
 
     @Test
     void noBorraFotosCuandoElReemplazoNoTieneImagenes() {
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.reemplazarFotos(8, List.of(), "almacen"));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(Motivo.INVALIDO, error.motivo());
         verifyNoInteractions(jdbc, imagenes);
     }
 }

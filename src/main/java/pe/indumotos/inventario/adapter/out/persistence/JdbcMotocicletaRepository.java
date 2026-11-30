@@ -1,5 +1,9 @@
 package pe.indumotos.inventario.adapter.out.persistence;
 
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.EmptyResultDataAccessException;
+import pe.indumotos.inventario.application.port.in.RegistrarMotocicletaUseCase;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 import java.util.ArrayList;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -62,7 +66,8 @@ public class JdbcMotocicletaRepository implements MotocicletaRepository {
     public Motocicleta guardar(long llegadaId, String marca, String modelo, String color,
         String chasisCompleto, String numeroMotor, String dua, String itemDua,
         String creadorUsuario) {
-        return jdbc.queryForObject(
+        try {
+            return jdbc.queryForObject(
             "WITH nueva AS (INSERT INTO motocicleta " +
             "(id_llegada, marca, modelo, color, chasis_completo, numero_motor, dua, item_dua, id_creador) " +
             "SELECT ?, ?, ?, ?, ?, ?, ?, ?, u.id_usuario FROM usuario u " +
@@ -71,26 +76,44 @@ public class JdbcMotocicletaRepository implements MotocicletaRepository {
             "JOIN usuario u ON u.id_usuario = n.id_creador",
             this::mapear, llegadaId, marca, modelo, color, chasisCompleto, numeroMotor,
             dua, itemDua, creadorUsuario);
+        } catch (DuplicateKeyException ex) {
+            throw duplicado(chasisCompleto, ex);
+        }
+    }
+
+    /** Dos personas registraron el mismo chasis a la vez: se informa la ficha que ganó. */
+    private RuntimeException duplicado(String chasis, DuplicateKeyException ex) {
+        return buscarIdPorChasis(chasis).<RuntimeException>map(RegistrarMotocicletaUseCase.ChasisDuplicado::new).orElse(ex);
     }
 
     @Override
     public Motocicleta buscarPorId(long id) {
-        return jdbc.queryForObject(
-            "SELECT m.*, u.nombre_usuario FROM motocicleta m " +
-            "JOIN usuario u ON u.id_usuario = m.id_creador WHERE m.id_motocicleta = ?",
-            this::mapear, id);
+        try {
+            return jdbc.queryForObject(
+                "SELECT m.*, u.nombre_usuario FROM motocicleta m " +
+                "JOIN usuario u ON u.id_usuario = m.id_creador WHERE m.id_motocicleta = ?",
+                this::mapear, id);
+        } catch (EmptyResultDataAccessException ex) {
+            throw ReglaNegocioException.noEncontrado("Registro no encontrado");
+        }
     }
 
     @Override
     public Motocicleta actualizar(long id, String marca, String modelo, String color,
         String chasisCompleto, String numeroMotor, String dua, String itemDua) {
-        return jdbc.queryForObject(
+        try {
+            return jdbc.queryForObject(
             "WITH modificada AS (UPDATE motocicleta SET marca=?,modelo=?,color=?,"
                 + "chasis_completo=?,numero_motor=?,dua=?,item_dua=? "
                 + "WHERE id_motocicleta=? RETURNING *) "
                 + "SELECT m.*,u.nombre_usuario FROM modificada m "
                 + "JOIN usuario u ON u.id_usuario=m.id_creador",
             this::mapear, marca, modelo, color, chasisCompleto, numeroMotor, dua, itemDua, id);
+        } catch (DuplicateKeyException ex) {
+            throw duplicado(chasisCompleto, ex);
+        } catch (EmptyResultDataAccessException ex) {
+            throw ReglaNegocioException.noEncontrado("Registro no encontrado");
+        }
     }
 
     @Override

@@ -1,13 +1,14 @@
 package pe.indumotos.solicitudes.application.service;
 
+import pe.indumotos.solicitudes.application.port.in.GestionarSeguimientoUseCase;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.inventario.application.service.PreparacionMotos;
 import java.util.List;
 import pe.indumotos.solicitudes.application.port.out.SeguimientoRepository;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.shared.domain.ReglaNegocioException.Motivo;
 
 class GestionarSeguimientoTest {
     private final SeguimientoRepository repo=mock(SeguimientoRepository.class);
@@ -16,19 +17,19 @@ class GestionarSeguimientoTest {
 
     @Test
     void noActualizaSolicitudInexistente() {
-        var error=assertThrows(ResponseStatusException.class,
+        var error=assertThrows(ReglaNegocioException.class,
             () -> servicio.avanzar(5,"EN_PREPARACION",null,"ensamblaje"));
-        assertEquals(HttpStatus.NOT_FOUND,error.getStatusCode());
+        assertEquals(Motivo.NO_ENCONTRADO,error.motivo());
         verify(repo,never()).agregar(anyLong(),any(),any(),any());
     }
 
     @Test
     void soloPermiteTransicionValida() {
         when(repo.bloquearSolicitud(5)).thenReturn(true);
-        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"PENDIENTE","comercial",null,null));
-        var error=assertThrows(ResponseStatusException.class,
+        when(repo.estado(5)).thenReturn(new GestionarSeguimientoUseCase.Evento(1,"PENDIENTE","comercial",null,null));
+        var error=assertThrows(ReglaNegocioException.class,
             () -> servicio.avanzar(5,"ATENDIDA",null,"ensamblaje"));
-        assertEquals(HttpStatus.CONFLICT,error.getStatusCode());
+        assertEquals(Motivo.CONFLICTO,error.motivo());
         servicio.avanzar(5,"EN_PREPARACION",null,"ensamblaje");
         verify(repo).agregar(5,"EN_PREPARACION",null,"ensamblaje");
     }
@@ -36,19 +37,19 @@ class GestionarSeguimientoTest {
     @Test
     void rechazoExigeMotivo() {
         when(repo.bloquearSolicitud(5)).thenReturn(true);
-        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"EN_PREPARACION","ensamblaje",null,null));
-        var error=assertThrows(ResponseStatusException.class,
+        when(repo.estado(5)).thenReturn(new GestionarSeguimientoUseCase.Evento(1,"EN_PREPARACION","ensamblaje",null,null));
+        var error=assertThrows(ReglaNegocioException.class,
             () -> servicio.avanzar(5,"RECHAZADA"," ","ensamblaje"));
-        assertEquals(HttpStatus.BAD_REQUEST,error.getStatusCode());
+        assertEquals(Motivo.INVALIDO,error.motivo());
         verify(repo,never()).agregar(anyLong(),any(),any(),any());
     }
 
     @Test
     void noConfirmaPreparacionIncompleta() {
         when(repo.bloquearSolicitud(5)).thenReturn(true);
-        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"EN_PREPARACION","almacen",null,null));
-        assertEquals(HttpStatus.CONFLICT,assertThrows(ResponseStatusException.class,
-            () -> servicio.avanzar(5,"ATENDIDA",null,"almacen")).getStatusCode());
+        when(repo.estado(5)).thenReturn(new GestionarSeguimientoUseCase.Evento(1,"EN_PREPARACION","almacen",null,null));
+        assertEquals(Motivo.CONFLICTO,assertThrows(ReglaNegocioException.class,
+            () -> servicio.avanzar(5,"ATENDIDA",null,"almacen")).motivo());
         verify(repo,never()).agregar(anyLong(),any(),any(),any());
         when(repo.unidadesCompletas(5)).thenReturn(true);
         servicio.avanzar(5,"ATENDIDA",null,"almacen");
@@ -58,7 +59,7 @@ class GestionarSeguimientoTest {
     @Test
     void alAtenderLasMotosAsignadasQuedanArmadas() {
         when(repo.bloquearSolicitud(5)).thenReturn(true);
-        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"EN_PREPARACION","almacen",null,null));
+        when(repo.estado(5)).thenReturn(new GestionarSeguimientoUseCase.Evento(1,"EN_PREPARACION","almacen",null,null));
         when(repo.unidadesCompletas(5)).thenReturn(true);
         when(repo.unidadesAsignadas(5)).thenReturn(List.of(11L,12L));
         servicio.avanzar(5,"ATENDIDA",null,"moises");
@@ -68,7 +69,7 @@ class GestionarSeguimientoTest {
     @Test
     void rechazarNoCambiaLaPreparacion() {
         when(repo.bloquearSolicitud(5)).thenReturn(true);
-        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"EN_PREPARACION","almacen",null,null));
+        when(repo.estado(5)).thenReturn(new GestionarSeguimientoUseCase.Evento(1,"EN_PREPARACION","almacen",null,null));
         servicio.avanzar(5,"RECHAZADA","Sin stock","moises");
         verify(preparacion,never()).registrarVarias(any(),any(),any(),any());
     }
@@ -76,15 +77,15 @@ class GestionarSeguimientoTest {
     @Test
     void noPuedeAvanzarEstadoTerminal() {
         when(repo.bloquearSolicitud(5)).thenReturn(true);
-        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"ATENDIDA","ensamblaje",null,null));
-        assertEquals(HttpStatus.CONFLICT,assertThrows(ResponseStatusException.class,
-            () -> servicio.avanzar(5,"EN_PREPARACION",null,"ensamblaje")).getStatusCode());
+        when(repo.estado(5)).thenReturn(new GestionarSeguimientoUseCase.Evento(1,"ATENDIDA","ensamblaje",null,null));
+        assertEquals(Motivo.CONFLICTO,assertThrows(ReglaNegocioException.class,
+            () -> servicio.avanzar(5,"EN_PREPARACION",null,"ensamblaje")).motivo());
     }
 
     @Test
     void rechazoLiberaUnidadesAntesDeRegistrarEvento() {
         when(repo.bloquearSolicitud(5)).thenReturn(true);
-        when(repo.estado(5)).thenReturn(new SeguimientoRepository.Evento(1,"EN_PREPARACION","ensamblaje",null,null));
+        when(repo.estado(5)).thenReturn(new GestionarSeguimientoUseCase.Evento(1,"EN_PREPARACION","ensamblaje",null,null));
         servicio.avanzar(5,"RECHAZADA","  Sin stock  ","ensamblaje");
         var orden=inOrder(repo);
         orden.verify(repo).liberarUnidades(5,"Sin stock","ensamblaje");

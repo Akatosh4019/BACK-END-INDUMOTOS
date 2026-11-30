@@ -12,10 +12,10 @@ import static org.mockito.Mockito.when;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.shared.domain.ReglaNegocioException.Motivo;
 
 class DisponibilidadServiceTest {
     private static final OffsetDateTime T1 = OffsetDateTime.parse("2026-11-20T09:00:00-05:00");
@@ -23,12 +23,12 @@ class DisponibilidadServiceTest {
     private static final OffsetDateTime T3 = OffsetDateTime.parse("2026-11-22T11:00:00-05:00");
 
     private final JdbcTemplate jdbc=mock(JdbcTemplate.class);
-    private final DisponibilidadService servicio=new DisponibilidadService(jdbc);
+    private final DisponibilidadService servicio=new DisponibilidadService(new pe.indumotos.inventario.adapter.out.persistence.JdbcDisponibilidadRepository(jdbc));
 
     @Test
     void rechazaBusquedaSinChasisSuficiente(){
-        var error=assertThrows(ResponseStatusException.class,()->servicio.buscar("123",0));
-        assertEquals(HttpStatus.BAD_REQUEST,error.getStatusCode());
+        var error=assertThrows(ReglaNegocioException.class,()->servicio.buscar("123",0));
+        assertEquals(Motivo.INVALIDO,error.motivo());
     }
 
     @Test
@@ -37,9 +37,9 @@ class DisponibilidadServiceTest {
         when(jdbc.query(anyString(),(RowMapper)org.mockito.ArgumentMatchers.any(RowMapper.class),eq(8L)))
             .thenReturn(List.of(8L))
             .thenReturn(List.of(hechos().venta(T3,"facturador").build()));
-        var error=assertThrows(ResponseStatusException.class,
+        var error=assertThrows(ReglaNegocioException.class,
             ()->servicio.cambiar(8,"HABILITADA","Revisión","facturador"));
-        assertEquals(HttpStatus.CONFLICT,error.getStatusCode());
+        assertEquals(Motivo.CONFLICTO,error.motivo());
     }
 
     @Test
@@ -48,9 +48,9 @@ class DisponibilidadServiceTest {
         when(jdbc.query(anyString(),(RowMapper)org.mockito.ArgumentMatchers.any(RowMapper.class),eq(8L)))
             .thenReturn(List.of(8L))
             .thenReturn(List.of(hechos().diferencia("color",T2,"almacen").build()));
-        var error=assertThrows(ResponseStatusException.class,
+        var error=assertThrows(ReglaNegocioException.class,
             ()->servicio.cambiar(8,"HABILITADA","Revisada","admin"));
-        assertEquals(HttpStatus.CONFLICT,error.getStatusCode());
+        assertEquals(Motivo.CONFLICTO,error.motivo());
     }
 
     @Test

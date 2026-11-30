@@ -1,6 +1,5 @@
 package pe.indumotos.inventario.domain;
 
-
 /**
  * Vista de inventario: evita exponer datos sensibles de la ficha completa.
  *

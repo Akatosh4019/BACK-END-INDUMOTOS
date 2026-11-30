@@ -1,10 +1,10 @@
 package pe.indumotos.solicitudes.application.port.out;
 
-import java.time.OffsetDateTime;
+import pe.indumotos.solicitudes.application.port.in.GestionarSeguimientoUseCase.Evento;
+
 import java.util.List;
 
 public interface SeguimientoRepository {
-    record Evento(long id, String estado, String registrador, OffsetDateTime fecha, String motivo) {}
     boolean bloquearSolicitud(long id);
     boolean existeSolicitud(long id);
     Evento estado(long id);

@@ -9,7 +9,9 @@ class ExtraerBorradoresGuiaTest {
     @Test
     void extraeSoloBorradoresSinRegistrarMotocicletas() {
         var extractor = new ExtraerBorradoresGuia(mock(RegistrarLlegada.class),
-            mock(GuiaLlegadaRepository.class), mock(org.springframework.jdbc.core.JdbcTemplate.class));
+            mock(GuiaLlegadaRepository.class),
+            mock(pe.indumotos.llegadas.application.port.out.LecturasGuiaRepository.class),
+            mock(pe.indumotos.llegadas.application.port.out.LectorTextoGuia.class));
         String texto = "Modelo RZ 250 Color VERDE Marca RONCO\n" +
             "Chasis L2BB3322XVMD12128 Motor 167YMMVZ212128 Año Modelo 2027\n" +
             "118-2026-10-269348-00_IT. 128\n" +
@@ -28,7 +30,9 @@ class ExtraerBorradoresGuiaTest {
     @Test
     void reconoceCamposJuntosYSeparadosComoEnLaFotoDeGuia() {
         var extractor = new ExtraerBorradoresGuia(mock(RegistrarLlegada.class),
-            mock(GuiaLlegadaRepository.class), mock(org.springframework.jdbc.core.JdbcTemplate.class));
+            mock(GuiaLlegadaRepository.class),
+            mock(pe.indumotos.llegadas.application.port.out.LecturasGuiaRepository.class),
+            mock(pe.indumotos.llegadas.application.port.out.LectorTextoGuia.class));
         String texto = "Modelo¡CITY 5.0 Color:GRIS, Marca RONCO ELECTRY\n" +
             "Chasis HE1NWR10XSO000451 Motor WS05391SAGSO306106 Año Modelo; 2025\n" +
             "DUA: 118-2025-10-278083-00_1T. 71\n" +

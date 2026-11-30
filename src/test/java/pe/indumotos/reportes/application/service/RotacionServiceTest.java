@@ -11,10 +11,10 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.reportes.application.service.RotacionService.Fila;
-import pe.indumotos.reportes.application.service.RotacionService.ModeloRotacion;
-import pe.indumotos.reportes.application.service.RotacionService.Rotacion;
+import pe.indumotos.reportes.application.port.in.RotacionUseCase.Fila;
+import pe.indumotos.reportes.application.port.in.RotacionUseCase.ModeloRotacion;
+import pe.indumotos.reportes.application.port.in.RotacionUseCase.Rotacion;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class RotacionServiceTest {
 
@@ -114,7 +114,7 @@ class RotacionServiceTest {
         assertEquals(90, RotacionService.ventana(null));
         assertEquals(30, RotacionService.ventana(30));
         assertEquals(180, RotacionService.ventana(180));
-        assertThrows(ResponseStatusException.class, () -> RotacionService.ventana(0));
-        assertThrows(ResponseStatusException.class, () -> RotacionService.ventana(365));
+        assertThrows(ReglaNegocioException.class, () -> RotacionService.ventana(0));
+        assertThrows(ReglaNegocioException.class, () -> RotacionService.ventana(365));
     }
 }

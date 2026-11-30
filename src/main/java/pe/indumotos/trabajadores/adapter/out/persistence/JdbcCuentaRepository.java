@@ -1,5 +1,6 @@
 package pe.indumotos.trabajadores.adapter.out.persistence;
 
+import pe.indumotos.trabajadores.application.port.in.GestionarCuentasUseCase.EventoEstado;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;

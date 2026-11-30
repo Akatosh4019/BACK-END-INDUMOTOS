@@ -1,5 +1,6 @@
 package pe.indumotos;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -7,32 +8,35 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Reglas de la arquitectura hexagonal, comprobadas sobre el código fuente.
+ * Reglas de la arquitectura hexagonal, comprobadas sobre el código fuente de TODOS los módulos.
  * Si una prueba falla, el mensaje indica el archivo y el import que rompe la regla.
  *
  * <pre>
  * pe.indumotos.&lt;modulo&gt;
  *   domain                 reglas y modelos puros (sin Spring, sin adaptadores)
- *   application.port.in    casos de uso que ofrece el módulo
- *   application.port.out   lo que el módulo necesita de afuera (BD, otros módulos)
+ *   application.port.in    casos de uso que ofrece el módulo (interfaces)
+ *   application.port.out   lo que el módulo necesita de afuera (BD, servicios externos)
  *   application.service    implementación de los casos de uso
- *   adapter.in.web         controladores REST
- *   adapter.out.*          JDBC, servicios externos, otros módulos
+ *   adapter.in.*           controladores REST y tareas programadas
+ *   adapter.out.*          JDBC, OCR, consulta DNI, otros módulos
  * </pre>
  */
 class ArquitecturaHexagonalTest {
     private static final Path RAIZ = Path.of("src/main/java/pe/indumotos");
-    /** Módulos ya migrados por completo: su capa de aplicación no conoce SQL ni HTTP. */
-    private static final Set<String> MODULOS_COMPLETOS = Set.of("ventas");
     private static final Pattern IMPORT = Pattern.compile("^import\\s+(?:static\\s+)?([\\w.]+)", Pattern.MULTILINE);
+    /** Acceso a datos: solo los adaptadores de salida hablan con la base de datos. */
+    private static final Predicate<String> PERSISTENCIA = i -> i.startsWith("org.springframework.jdbc")
+        || i.startsWith("org.springframework.dao") || i.startsWith("java.sql") || i.startsWith("javax.sql");
+    private static final Predicate<String> WEB = i -> i.startsWith("org.springframework.web")
+        || i.startsWith("org.springframework.http") || i.startsWith("jakarta.servlet");
 
-    private record Fuente(Path ruta, String modulo, String capa, List<String> imports) {}
+    private record Fuente(Path ruta, String modulo, String capa, String texto, List<String> imports) {}
 
     private static List<Fuente> fuentes() throws IOException {
         try (Stream<Path> archivos = Files.walk(RAIZ)) {
@@ -41,17 +45,18 @@ class ArquitecturaHexagonalTest {
                 Path relativa = RAIZ.relativize(ruta);
                 if (relativa.getNameCount() < 3) continue;
                 String capa = relativa.subpath(1, relativa.getNameCount() - 1).toString().replace('\\', '/').replace('/', '.');
+                String texto = Files.readString(ruta);
                 var imports = new ArrayList<String>();
-                var m = IMPORT.matcher(Files.readString(ruta));
+                var m = IMPORT.matcher(texto);
                 while (m.find()) imports.add(m.group(1));
-                lista.add(new Fuente(relativa, relativa.getName(0).toString(), capa, imports));
+                lista.add(new Fuente(relativa, relativa.getName(0).toString(), capa, texto, imports));
             }
+            assertFalse(lista.isEmpty(), "No se encontró el código fuente en " + RAIZ.toAbsolutePath());
             return lista;
         }
     }
 
-    private static void verificar(String regla, java.util.function.Predicate<Fuente> aplica,
-                                  java.util.function.Predicate<String> prohibido) throws IOException {
+    private static void verificar(String regla, Predicate<Fuente> aplica, Predicate<String> prohibido) throws IOException {
         var faltas = new ArrayList<String>();
         for (Fuente f : fuentes()) {
             if (!aplica.test(f)) continue;
@@ -65,43 +70,53 @@ class ArquitecturaHexagonalTest {
     }
 
     @Test
-    void elDominioNoDependeDeFrameworksNiDeOtrasCapas() throws IOException {
-        verificar("El dominio debe ser Java puro", f -> f.capa().startsWith("domain"),
+    void elDominioEsJavaPuro() throws IOException {
+        verificar("El dominio no depende de Spring ni de otras capas", f -> f.capa().startsWith("domain"),
             i -> i.startsWith("org.springframework") || esCapa(i, "application") || esCapa(i, "adapter"));
     }
 
     @Test
     void laAplicacionNoConoceLosAdaptadores() throws IOException {
-        verificar("application no puede importar adapter", f -> f.capa().startsWith("application"),
-            i -> esCapa(i, "adapter"));
+        verificar("application no importa adapter", f -> f.capa().startsWith("application"), i -> esCapa(i, "adapter"));
     }
 
     @Test
-    void enModulosCompletosLaAplicacionNoConoceSqlNiHttp() throws IOException {
-        verificar("application de un módulo completo no usa JDBC ni web",
-            f -> MODULOS_COMPLETOS.contains(f.modulo()) && f.capa().startsWith("application"),
-            i -> i.startsWith("org.springframework.jdbc") || i.startsWith("org.springframework.web")
-                || i.startsWith("java.sql") || i.startsWith("jakarta.servlet"));
+    void laAplicacionNoConoceSqlNiHttp() throws IOException {
+        verificar("application no usa JDBC, excepciones de BD ni HTTP", f -> f.capa().startsWith("application"),
+            PERSISTENCIA.or(WEB));
     }
 
     @Test
-    void enModulosCompletosLosControladoresSoloUsanPuertosDeEntrada() throws IOException {
-        verificar("adapter.in de un módulo completo usa application.port.in, no los servicios",
-            f -> MODULOS_COMPLETOS.contains(f.modulo()) && f.capa().startsWith("adapter.in"),
-            i -> esCapa(i, "application.service") || esCapa(i, "application.port.out"));
+    void losCasosDeUsoSeUsanPorSuPuertoDeEntrada() throws IOException {
+        verificar("nadie importa un servicio concreto: se usa su interfaz de application.port.in",
+            f -> true, i -> esCapa(i, "application.service"));
     }
 
     @Test
-    void losAdaptadoresDeEntradaNoUsanLosDeSalida() throws IOException {
-        verificar("adapter.in no puede importar adapter.out", f -> f.capa().startsWith("adapter.in"),
-            i -> esCapa(i, "adapter.out"));
+    void cadaServicioImplementaUnPuertoDeEntrada() throws IOException {
+        var sinPuerto = fuentes().stream()
+            .filter(f -> f.capa().equals("application.service"))
+            .filter(f -> !Pattern.compile("class \\w+ implements [\\w, ]*UseCase").matcher(f.texto()).find())
+            .map(Fuente::ruta).map(Path::toString).toList();
+        assertTrue(sinPuerto.isEmpty(), "Servicios sin interfaz en application.port.in:\n  " + String.join("\n  ", sinPuerto));
+    }
+
+    @Test
+    void losControladoresSoloUsanPuertosDeEntrada() throws IOException {
+        verificar("adapter.in no importa application.port.out ni adapter.out", f -> f.capa().startsWith("adapter.in"),
+            i -> esCapa(i, "application.port.out") || esCapa(i, "adapter.out"));
+    }
+
+    @Test
+    void soloLosAdaptadoresDeSalidaUsanLaBaseDeDatos() throws IOException {
+        verificar("solo adapter.out usa JDBC", f -> !f.capa().startsWith("adapter.out"), PERSISTENCIA);
     }
 
     @Test
     void cadaArchivoVaEnUnaCapaConocida() throws IOException {
         var desconocidos = fuentes().stream()
-            .filter(f -> !f.capa().matches("domain|application\\.(service|port\\.(in|out))|adapter\\.(in|out)(\\.\\w+)*"
-                + "|security|config"))
+            .filter(f -> !f.capa().matches("domain|application\\.(service|port\\.(in|out))|adapter\\.(in|out)(\\.\\w+)+"
+                + "|security"))
             .map(f -> f.ruta() + " (" + f.capa() + ")").toList();
         assertTrue(desconocidos.isEmpty(), "Archivos fuera de las capas:\n  " + String.join("\n  ", desconocidos));
     }

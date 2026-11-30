@@ -5,9 +5,9 @@ import static org.mockito.Mockito.*;
 import java.util.List;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.llegadas.application.port.out.LlegadaRepository;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.shared.domain.ReglaNegocioException.Motivo;
 
 class ListarLlegadasTest {
     private final LlegadaRepository repository = mock(LlegadaRepository.class);
@@ -26,8 +26,8 @@ class ListarLlegadasTest {
 
     @Test
     void rechazaPaginaNegativa() {
-        var error = assertThrows(ResponseStatusException.class, () -> servicio.listar("GR", -1));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        var error = assertThrows(ReglaNegocioException.class, () -> servicio.listar("GR", -1));
+        assertEquals(Motivo.INVALIDO, error.motivo());
         verifyNoInteractions(repository);
     }
 
@@ -43,7 +43,7 @@ class ListarLlegadasTest {
 
     @Test
     void rechazaEstadoDesconocido() {
-        assertThrows(ResponseStatusException.class, () -> servicio.listar("", 0, "CANCELADA"));
+        assertThrows(ReglaNegocioException.class, () -> servicio.listar("", 0, "CANCELADA"));
         verifyNoInteractions(repository);
     }
 

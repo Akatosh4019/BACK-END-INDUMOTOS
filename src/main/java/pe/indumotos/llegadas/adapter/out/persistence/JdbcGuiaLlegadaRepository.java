@@ -1,5 +1,9 @@
 package pe.indumotos.llegadas.adapter.out.persistence;
 
+import org.springframework.dao.EmptyResultDataAccessException;
+import pe.indumotos.llegadas.application.port.in.RegistrarGuiaLlegadaUseCase.Imagen;
+import pe.indumotos.llegadas.application.port.in.RegistrarGuiaLlegadaUseCase.Resumen;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -28,9 +32,13 @@ public class JdbcGuiaLlegadaRepository implements GuiaLlegadaRepository {
 
     @Override
     public Imagen buscar(long llegadaId, long imagenId) {
-        return jdbc.queryForObject("SELECT id_imagen,id_llegada,orden,nombre_archivo,tipo_mime,contenido " +
-            "FROM llegada_guia_imagen WHERE id_llegada=? AND id_imagen=?",
-            (rs, row) -> new Imagen(rs.getLong(1), rs.getLong(2), rs.getInt(3),
-                rs.getString(4), rs.getString(5), rs.getBytes(6)), llegadaId, imagenId);
+        try {
+            return jdbc.queryForObject("SELECT id_imagen,id_llegada,orden,nombre_archivo,tipo_mime,contenido " +
+                "FROM llegada_guia_imagen WHERE id_llegada=? AND id_imagen=?",
+                (rs, row) -> new Imagen(rs.getLong(1), rs.getLong(2), rs.getInt(3),
+                    rs.getString(4), rs.getString(5), rs.getBytes(6)), llegadaId, imagenId);
+        } catch (EmptyResultDataAccessException e) {
+            throw ReglaNegocioException.noEncontrado("Guía o llegada no encontrada");
+        }
     }
 }

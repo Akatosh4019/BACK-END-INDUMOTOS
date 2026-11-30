@@ -1,5 +1,10 @@
 package pe.indumotos.solicitudes.adapter.out.persistence;
 
+import pe.indumotos.solicitudes.application.port.in.GestionarSolicitudesUseCase.Edicion;
+import pe.indumotos.solicitudes.application.port.in.GestionarSolicitudesUseCase.OpcionMotocicleta;
+import pe.indumotos.solicitudes.application.port.in.GestionarSolicitudesUseCase.Linea;
+import pe.indumotos.solicitudes.application.port.in.GestionarSolicitudesUseCase.Solicitud;
+import pe.indumotos.solicitudes.application.port.in.GestionarSolicitudesUseCase.NuevaLinea;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;

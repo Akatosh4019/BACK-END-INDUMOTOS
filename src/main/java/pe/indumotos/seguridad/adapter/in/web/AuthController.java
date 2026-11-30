@@ -1,5 +1,6 @@
 package pe.indumotos.seguridad.adapter.in.web;
 
+import pe.indumotos.seguridad.application.port.in.SesionesUseCase;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -10,7 +11,6 @@ import org.springframework.http.ResponseCookie;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -20,8 +20,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.http.ResponseEntity;
-import pe.indumotos.seguridad.application.port.out.SesionesRenovablesPort;
-import pe.indumotos.seguridad.application.port.out.TokensRevocadosPort;
+import pe.indumotos.seguridad.application.port.in.AccesoCuentaUseCase;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,28 +29,25 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
-import pe.indumotos.seguridad.application.service.PermisoService;
+import pe.indumotos.seguridad.application.port.in.PermisosUseCase;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthenticationManager authentication;
     private final JwtEncoder encoder;
-    private final pe.indumotos.seguridad.application.service.PermisoService permisos;
-    private final TokensRevocadosPort revocados;
-    private final JdbcTemplate jdbc;
-    private final SesionesRenovablesPort sesiones;
+    private final pe.indumotos.seguridad.application.port.in.PermisosUseCase permisos;
+    private final AccesoCuentaUseCase acceso;
+    private final SesionesUseCase sesiones;
     private final boolean cookieSegura;
 
     public AuthController(AuthenticationManager authentication, JwtEncoder encoder,
-        pe.indumotos.seguridad.application.service.PermisoService permisos,
-        TokensRevocadosPort revocados, JdbcTemplate jdbc,
-        SesionesRenovablesPort sesiones, @Value("${AUTH_COOKIE_SECURE:true}") boolean cookieSegura) {
+        pe.indumotos.seguridad.application.port.in.PermisosUseCase permisos,
+        AccesoCuentaUseCase acceso, SesionesUseCase sesiones, @Value("${AUTH_COOKIE_SECURE:true}") boolean cookieSegura) {
         this.authentication = authentication;
         this.encoder = encoder;
         this.permisos = permisos;
-        this.revocados = revocados;
-        this.jdbc = jdbc;
+        this.acceso = acceso;
         this.sesiones = sesiones;
         this.cookieSegura = cookieSegura;
     }
@@ -60,17 +56,15 @@ public class AuthController {
     public record LoginResponse(String accessToken, String tokenType, long expiresIn) {}
 
     @GetMapping("/me")
-    public pe.indumotos.seguridad.application.service.PermisoService.Accesos me(
+    public pe.indumotos.seguridad.application.port.in.PermisosUseCase.Accesos me(
         org.springframework.security.core.Authentication authentication) {
         return permisos.consultarPropios(authentication.getName());
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(JwtAuthenticationToken authentication, HttpServletResponse response) {
-        revocados.revocar(authentication.getToken().getTokenValue(),
-            authentication.getToken().getExpiresAt());
-        var sid = authentication.getToken().getClaimAsString("sid");
-        if (sid != null) sesiones.revocar(UUID.fromString(sid), Instant.now());
+        sesiones.cerrar(authentication.getToken().getTokenValue(), authentication.getToken().getExpiresAt(),
+            authentication.getToken().getClaimAsString("sid"));
         cookie(response, "", 0);
         return ResponseEntity.noContent().build();
     }
@@ -99,21 +93,11 @@ public class AuthController {
             throw e;
         }
         intentos.registrarExito(usuario);
-        // La contraseña inicial o temporal que entregó Administración deja de servir si venció sin reemplazarse.
-        var temporal = jdbc.query("SELECT u.debe_cambiar_clave, u.clave_temporal_vence, r.codigo FROM usuario u " +
-            "JOIN rol r ON r.id_rol=u.id_rol WHERE u.nombre_usuario=?",
-            rs -> rs.next() ? new Object[] {pe.indumotos.seguridad.domain.PoliticaClave.cambioPendiente(
-                rs.getBoolean(1), rs.getString(3)), rs.getObject(2, java.time.OffsetDateTime.class)} : null, result.getName());
-        if (temporal != null && Boolean.TRUE.equals(temporal[0])
-            && pe.indumotos.seguridad.domain.PoliticaClave.vencida((java.time.OffsetDateTime) temporal[1]))
-            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN,
-                pe.indumotos.seguridad.domain.PoliticaClave.MENSAJE_VENCIDA);
+        Long version = acceso.confirmarIngreso(result.getName());
         Instant now = Instant.now();
         long seconds = 900;
-        Long version = jdbc.queryForObject("SELECT sesion_version FROM usuario WHERE nombre_usuario=?",
-            Long.class, result.getName());
         if (version == null) throw new org.springframework.security.authentication.BadCredentialsException("Cuenta no disponible");
-        var refresh = sesiones.crear(result.getName(), version, now);
+        var refresh = sesiones.abrir(result.getName(), version, now);
         cookie(response, refresh, 8 * 60 * 60);
         return emitir(result.getName(), version, now, refresh, 900);
     }

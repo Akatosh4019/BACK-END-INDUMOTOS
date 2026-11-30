@@ -1,5 +1,10 @@
 package pe.indumotos.ubicaciones.adapter.out.persistence;
 
+import org.springframework.dao.DuplicateKeyException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
+import pe.indumotos.ubicaciones.application.port.in.GestionarUbicacionesUseCase.Movimiento;
+import pe.indumotos.ubicaciones.application.port.in.GestionarUbicacionesUseCase.Sede;
+import pe.indumotos.ubicaciones.application.port.in.GestionarUbicacionesUseCase.SedeDetalle;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -40,10 +45,14 @@ public class JdbcUbicacionRepository implements UbicacionRepository {
 
     @Override
     public Sede crearSede(String codigo, String nombre, String tipo, String referencia) {
-        return jdbc.queryForObject("INSERT INTO ubicacion(codigo, nombre, tipo, referencia) VALUES(?, ?, ?, ?) " +
+        try {
+            return jdbc.queryForObject("INSERT INTO ubicacion(codigo, nombre, tipo, referencia) VALUES(?, ?, ?, ?) " +
             "RETURNING id_ubicacion, codigo, nombre, tipo",
             (rs, n) -> new Sede(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)),
             codigo, nombre, tipo, referencia);
+        } catch (DuplicateKeyException ex) {
+            throw ReglaNegocioException.conflicto("El código de ubicación ya existe");
+        }
     }
 
     @Override

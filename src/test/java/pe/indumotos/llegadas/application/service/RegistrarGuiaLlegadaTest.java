@@ -16,9 +16,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.llegadas.domain.Llegada;
 import pe.indumotos.llegadas.application.port.out.GuiaLlegadaRepository;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class RegistrarGuiaLlegadaTest {
     private final RegistrarLlegada llegadas = mock(RegistrarLlegada.class);
@@ -44,18 +44,18 @@ class RegistrarGuiaLlegadaTest {
     void rechazaArchivosAusentesOFalsificadosAntesDeCrearLaLlegada() throws IOException {
         byte[] truncada = imagen("jpg");
         truncada[truncada.length - 1] = 0;
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> servicio.registrar("G", "almacen", 1, 1, null, List.of()));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> servicio.registrar("G", "almacen", 1, 1, null,
                 List.of(new RegistrarGuiaLlegada.ImagenNueva("guia.jpg", "image/jpeg", new byte[]{1, 2, 3}))));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> servicio.registrar("G", "almacen", 1, 1, null,
                 List.of(new RegistrarGuiaLlegada.ImagenNueva("guia.jpg", "image/jpeg", truncada))));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> servicio.registrar("G", "almacen", 1, 1, null,
                 List.of(new RegistrarGuiaLlegada.ImagenNueva("guia.png", "image/png", imagen("jpg")))));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> servicio.registrar("G", "almacen", 1, 1, null,
                 List.of(new RegistrarGuiaLlegada.ImagenNueva("guia.jpg", "image/jpeg",
                     new byte[RegistrarGuiaLlegada.MAX_BYTES + 1]))));
@@ -66,7 +66,7 @@ class RegistrarGuiaLlegadaTest {
     void rechazaImagenDemasiadoPequena() throws IOException {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(100, 100, BufferedImage.TYPE_INT_RGB), "png", salida);
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> servicio.registrar("G", "almacen", 1, 1, null,
                 List.of(new RegistrarGuiaLlegada.ImagenNueva("guia.png", "image/png", salida.toByteArray()))));
         verifyNoInteractions(llegadas, imagenes);
@@ -76,7 +76,7 @@ class RegistrarGuiaLlegadaTest {
     void rechazaImagenVaciaAunqueSePuedeDecodificar() throws IOException {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(800, 1000, BufferedImage.TYPE_INT_RGB), "png", salida);
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class,
             () -> servicio.registrar("G", "almacen", 1, 1, null,
                 List.of(new RegistrarGuiaLlegada.ImagenNueva("guia.png", "image/png", salida.toByteArray()))));
         verifyNoInteractions(llegadas, imagenes);

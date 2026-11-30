@@ -1,0 +1,146 @@
+[
+  {
+    "marca": "RONCO",
+    "modelo": "PANTERA 200S",
+    "color": "NEGRO AMARILLO",
+    "archivo": "moto-01.jpg"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "URBAN 1.2",
+    "color": "NEGRO ROJO",
+    "archivo": "moto-02.jpg"
+  },
+  {
+    "marca": "GREENLINE",
+    "modelo": "VMP S1",
+    "color": "AZUL",
+    "archivo": "moto-03.jpg"
+  },
+  {
+    "marca": "DAVEST",
+    "modelo": "SNAKE",
+    "color": "ROJO",
+    "archivo": "moto-04.jpg"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "RC 125C",
+    "color": "NEGRO",
+    "archivo": "moto-05.jpg"
+  },
+  {
+    "marca": "JCH",
+    "modelo": "MT200",
+    "color": "AZUL ROJO",
+    "archivo": "moto-06.jpg"
+  },
+  {
+    "marca": "JCH",
+    "modelo": "MT200",
+    "color": "PLATA VERDE",
+    "archivo": "moto-07.jpg"
+  },
+  {
+    "marca": "JCH",
+    "modelo": "TITAN 200",
+    "color": "ROJO",
+    "archivo": "moto-08.jpg"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "DEMOLITION 250X",
+    "color": "ROJO GRIS",
+    "archivo": "moto-09.jpg"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "DEMOLITION 250X",
+    "color": "NEGRO BLANCO",
+    "archivo": "moto-10.jpg"
+  },
+  {
+    "marca": "WANXIN",
+    "modelo": "AMARU200",
+    "color": "NEGRO ANARANJADO",
+    "archivo": "moto-11.jpg"
+  },
+  {
+    "marca": "JCH",
+    "modelo": "URBAN T-29",
+    "color": "BLANCO",
+    "archivo": "moto-12.jpg"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "TR 150TERRA",
+    "color": "PLATA ROJO",
+    "archivo": "moto-13.jpg"
+  },
+  {
+    "marca": "AMAO",
+    "modelo": "TEKKEN 300",
+    "color": "NEGRO ANARANJADO",
+    "archivo": "moto-14.jpg"
+  },
+  {
+    "marca": "ARMOT",
+    "modelo": "MORA 300",
+    "color": "NEGRO VERDE",
+    "archivo": "moto-15.jpg"
+  },
+  {
+    "marca": "SHALOM",
+    "modelo": "SHALOM 200PRO",
+    "color": "NEGRO ROJO",
+    "archivo": "moto-16.jpg"
+  },
+  {
+    "marca": "SHALOM",
+    "modelo": "SHALOM 200BOX",
+    "color": "VERDE",
+    "archivo": "moto-17.jpg"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "DOMINATOR 250",
+    "color": "ANARANJADO NEGRO",
+    "archivo": "moto-18.jpg"
+  },
+  {
+    "marca": "KATER'S",
+    "modelo": "KT250-RIO",
+    "color": "GRIS NEGRO",
+    "archivo": "moto-19.jpg"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "FLEX 5.0",
+    "color": "ROJO",
+    "archivo": "moto-20.jpg"
+  },
+  {
+    "marca": "ULTRA",
+    "modelo": "DRIF 150",
+    "color": "ROJO",
+    "archivo": "moto-21.jpg"
+  },
+  {
+    "marca": "ULTRA",
+    "modelo": "DRIF 150",
+    "color": "NEGRO",
+    "archivo": "moto-22.jpg"
+  },
+  {
+    "marca": "ARMOT",
+    "modelo": "AT200-B",
+    "color": "NEGRO ROJO",
+    "archivo": "moto-23.jpg"
+  },
+  {
+    "marca": "ARMOT",
+    "modelo": "AT150-F",
+    "color": "ROJO NEGRO",
+    "archivo": "moto-24.jpg"
+  }
+]

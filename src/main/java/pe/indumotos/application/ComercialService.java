@@ -63,8 +63,12 @@ public class ComercialService {
         if(!fotos.isEmpty())return fotos.getFirst();
         var portada=jdbc.query("SELECT c.imagen_mime,c.imagen_contenido FROM motocicleta m JOIN catalogo_modelo c ON lower(btrim(c.marca))=lower(btrim(m.marca)) AND lower(btrim(c.modelo))=lower(btrim(m.modelo)) " +
             "WHERE m.id_motocicleta=? AND c.imagen_contenido IS NOT NULL",(rs,n)->new Imagen(rs.getString(1),rs.getBytes(2)),motoId);
-        if(portada.isEmpty())throw error(HttpStatus.NOT_FOUND,"Este modelo todavía no tiene foto.");
-        return portada.getFirst();
+        if(!portada.isEmpty())return portada.getFirst();
+        var datos=jdbc.query("SELECT marca,modelo,color FROM motocicleta WHERE id_motocicleta=?",(rs,n)->new String[]{rs.getString(1),rs.getString(2),rs.getString(3)},motoId);
+        if(datos.isEmpty())throw error(HttpStatus.NOT_FOUND,"Moto no encontrada.");
+        var m=datos.getFirst();
+        return pe.indumotos.application.catalogo.FotosReferenciaCatalogo.buscar(m[0],m[1],m[2])
+            .map(bytes->new Imagen("image/jpeg",bytes)).orElseThrow(()->error(HttpStatus.NOT_FOUND,"Este modelo todavía no tiene foto."));
     }
     public Pagina<Moto> buscar(String marca,String modelo,String color,String chasis,int pagina,String actor) {
         return buscar(marca,modelo,color,chasis,null,pagina,actor);

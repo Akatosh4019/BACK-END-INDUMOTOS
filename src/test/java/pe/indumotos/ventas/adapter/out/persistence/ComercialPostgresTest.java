@@ -1,4 +1,4 @@
-package pe.indumotos.inventario.adapter.out.persistence;
+package pe.indumotos.ventas.adapter.out.persistence;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.math.BigDecimal;
@@ -12,17 +12,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.shared.domain.ReglaNegocioException;
 import org.junit.jupiter.api.function.Executable;
-import pe.indumotos.ventas.application.service.SolicitudesVenta;
 import pe.indumotos.inventario.application.service.DisponibilidadService;
+import pe.indumotos.ventas.adapter.out.modulos.DisponibilidadInventarioAdapter;
+import pe.indumotos.ventas.adapter.out.modulos.PermisosSeguridadAdapter;
+import pe.indumotos.ventas.adapter.out.modulos.PreparacionInventarioAdapter;
+import pe.indumotos.ventas.application.service.SolicitudesVentaService;
+import pe.indumotos.ventas.application.service.VentasTiendaService;
 import pe.indumotos.inventario.application.service.PreparacionMotos;
 import pe.indumotos.seguridad.application.service.PermisoService;
-import pe.indumotos.ventas.application.service.VentasService;
 import pe.indumotos.seguridad.adapter.out.persistence.JdbcPermisoRepository;
 import pe.indumotos.solicitudes.adapter.out.persistence.JdbcAsignacionRepository;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ComercialPostgresTest {
-    JdbcTemplate jdbc;TransactionTemplate tx;SolicitudesVenta servicio;DisponibilidadService disponibilidad;String schema;
+    JdbcTemplate jdbc;TransactionTemplate tx;SolicitudesVentaService servicio;DisponibilidadService disponibilidad;String schema;
     @BeforeAll void preparar() {
         Assumptions.assumeTrue(System.getenv("COMERCIAL_TEST_DB_URL")!=null,"Requiere PostgreSQL de pruebas");
         schema="prueba_comercial_"+UUID.randomUUID().toString().replace("-","");
@@ -31,7 +34,9 @@ class ComercialPostgresTest {
         Flyway.configure().dataSource(ds).schemas(schema).locations("classpath:db/migration").load().migrate();
         jdbc=new JdbcTemplate(ds);tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
         disponibilidad=new DisponibilidadService(jdbc);
-        servicio=new SolicitudesVenta(jdbc,disponibilidad,new PermisoService(new JdbcPermisoRepository(jdbc)),new VentasService(jdbc),new PreparacionMotos(jdbc));
+        servicio=new SolicitudesVentaService(new JdbcSolicitudVentaRepository(jdbc),new DisponibilidadInventarioAdapter(disponibilidad),
+            new PermisosSeguridadAdapter(new PermisoService(new JdbcPermisoRepository(jdbc))),
+            new PreparacionInventarioAdapter(new PreparacionMotos(jdbc)),new VentasTiendaService(new JdbcVentaRepository(jdbc)));
     }
     @AfterAll void limpiar(){if(jdbc!=null&&schema.matches("prueba_comercial_[a-f0-9]+"))jdbc.execute("DROP SCHEMA "+schema+" CASCADE");}
     private void caso(java.util.function.LongConsumer prueba) {
@@ -68,8 +73,8 @@ class ComercialPostgresTest {
         servicio.crear(id,false,"Otro cliente","otro");
         assertNotNull(new JdbcAsignacionRepository(jdbc).candidata(id));
         long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
-        assertEquals(1,new VentasService(jdbc).stock("admin",tienda,0).totalElementos());
-        assertEquals(1,new VentasService(jdbc).compania().stream().filter(t->t.id()==tienda).findFirst().orElseThrow().disponibles());
+        assertEquals(1,new VentasTiendaService(new JdbcVentaRepository(jdbc)).stock("admin",tienda,0).totalElementos());
+        assertEquals(1,new VentasTiendaService(new JdbcVentaRepository(jdbc)).compania().stream().filter(t->t.id()==tienda).findFirst().orElseThrow().disponibles());
         servicio.cancelar(primera.id(),"Cliente desistió","sixto");
         servicio.crear(id,false,"Cliente nuevo","sixto");
     });}

@@ -76,6 +76,20 @@ public class UsuarioController {
         return rolCodigo != null && PoliticaSedes.requiereTienda(rolCodigo);
     }
 
+    public record Disponibilidad(String nombreUsuario, boolean disponible) {}
+
+    /**
+     * Avisa en el formulario de nuevo trabajador si el nombre de usuario ya está ocupado,
+     * antes de guardar. La regla definitiva sigue siendo el índice único al crear.
+     */
+    @GetMapping("/disponibilidad")
+    public Disponibilidad disponibilidad(@RequestParam String nombreUsuario) {
+        String usuario = nombreUsuario.trim().toLowerCase(Locale.ROOT);
+        Boolean ocupado = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM usuario WHERE lower(nombre_usuario) = ?)",
+            Boolean.class, usuario);
+        return new Disponibilidad(usuario, !Boolean.TRUE.equals(ocupado));
+    }
+
     /** Roles activos para el formulario de nuevo trabajador; Administración va al final. */
     @GetMapping("/roles")
     public List<RolAsignable> rolesAsignables() {

@@ -67,6 +67,20 @@ class FichaAmpliadaAccesoTest {
     @AfterEach
     void cerrar() { if (context != null) context.close(); }
 
+    private static final pe.indumotos.inventario.domain.ReferenciaCatalogo REFERENCIA =
+        pe.indumotos.inventario.domain.ReferenciaCatalogo.de("COMBUSTION", 149, "Mecánica de 5 velocidades");
+
+    @Test
+    void elHistorialSeConsultaConPermisoDeInventario() throws Exception {
+        when(permisos.permitido("rhuaman", "INVENTARIO_CONSULTAR")).thenReturn(true);
+        when(fichas.historial(7)).thenReturn(java.util.List.of(new FichaAmpliadaUseCase.Cambio(
+            new FichaAmpliada(2026, null, null, null, null, 1), "Rosa Huamán Torres", OffsetDateTime.now())));
+        mvc.perform(get("/api/v1/motocicletas/7/ficha-ampliada/historial").header("Authorization", "Bearer token-demo"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].actor").value("Rosa Huamán Torres"))
+            .andExpect(jsonPath("$[0].datos.anio").value(2026));
+    }
+
     private static final String CUERPO = """
         {"anio":2026,"cilindrada":150,"transmision":"Manual","combustible":"Gasolina","descripcion":"Prueba","version":0}""";
 
@@ -82,13 +96,15 @@ class FichaAmpliadaAccesoTest {
     void entregaLaFichaConSuVersion() throws Exception {
         when(permisos.permitido("rhuaman", "INVENTARIO_CONSULTAR")).thenReturn(true);
         when(fichas.consultar(7)).thenReturn(new FichaAmpliadaUseCase.Ficha(
-            new FichaAmpliada(2026, 150, "Manual", "Gasolina", null, 2), "Rosa Huamán Torres",
-            OffsetDateTime.parse("2026-11-30T10:00:00-05:00")));
+            new FichaAmpliada(2026, 150, "Manual", "Gasolina", null, 2), REFERENCIA, "Rosa Huamán Torres",
+            OffsetDateTime.parse("2026-11-30T10:00:00-05:00"), null));
         mvc.perform(get("/api/v1/motocicletas/7/ficha-ampliada").header("Authorization", "Bearer token-demo"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.datos.anio").value(2026))
             .andExpect(jsonPath("$.datos.version").value(2))
-            .andExpect(jsonPath("$.actualizadoPor").value("Rosa Huamán Torres"));
+            .andExpect(jsonPath("$.actualizadoPor").value("Rosa Huamán Torres"))
+            .andExpect(jsonPath("$.catalogo.cilindrada").value(149))
+            .andExpect(jsonPath("$.catalogo.transmisionTipo").value("Manual"));
     }
 
     @Test
@@ -104,7 +120,7 @@ class FichaAmpliadaAccesoTest {
     void guardaConElActorDeLaSesion() throws Exception {
         when(permisos.permitido("rhuaman", "FICHAS_EDITAR")).thenReturn(true);
         when(fichas.guardar(eq(7L), any(), eq("rhuaman"))).thenReturn(new FichaAmpliadaUseCase.Ficha(
-            new FichaAmpliada(2026, 150, "Manual", "Gasolina", "Prueba", 1), "Rosa Huamán Torres", OffsetDateTime.now()));
+            new FichaAmpliada(2026, 150, "Manual", "Gasolina", "Prueba", 1), REFERENCIA, "Rosa Huamán Torres", OffsetDateTime.now(), null));
         mvc.perform(put("/api/v1/motocicletas/7/ficha-ampliada").header("Authorization", "Bearer token-demo")
                 .contentType(MediaType.APPLICATION_JSON).content(CUERPO))
             .andExpect(status().isOk())

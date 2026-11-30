@@ -33,4 +33,9 @@ public class FichaAmpliadaController {
                                               Authentication actor) {
         return fichas.guardar(id, datos, actor.getName());
     }
+
+    @GetMapping("/historial")
+    public java.util.List<FichaAmpliadaUseCase.Cambio> historial(@PathVariable long id) {
+        return fichas.historial(id);
+    }
 }

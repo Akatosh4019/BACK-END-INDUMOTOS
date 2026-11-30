@@ -2,9 +2,8 @@ package pe.indumotos.ventas.domain;
 
 import java.util.List;
 import java.util.Set;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-import pe.indumotos.inventario.application.service.PreparacionMotos;
+import pe.indumotos.inventario.domain.EtapaPreparacion;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 /**
  * Reglas del flujo de una solicitud de venta. Fuente única de estados y transiciones; no toca la base de datos.
@@ -29,8 +28,8 @@ public final class FlujoSolicitudVenta {
     /** Estados en los que la solicitud sigue abierta. */
     public static final Set<String> ACTIVOS = Set.of(PENDIENTE, EN_ATENCION, CANCELACION_SOLICITADA);
     /** Etapas de preparación de la unidad, en orden. */
-    /** Etapas de preparación: las define {@link PreparacionMotos} (dato de la moto, no de la solicitud). */
-    public static final List<String> PREPARACION = PreparacionMotos.ETAPAS;
+    /** Etapas de preparación: las define {@link EtapaPreparacion} (dato de la moto, no de la solicitud). */
+    public static final List<String> PREPARACION = EtapaPreparacion.ETAPAS;
     /** Acciones del equipo que atiende (Facturación o Administración). */
     public static final Set<String> ACCIONES = Set.of("ATENDER", "RECHAZAR", "ACEPTAR_CANCELACION", "CONTINUAR");
 
@@ -49,7 +48,7 @@ public final class FlujoSolicitudVenta {
 
     /** Estado que resulta de una acción del equipo que atiende. */
     public static String alAtender(String accion, String estado) {
-        if (accion == null || !ACCIONES.contains(accion)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Acción no válida.");
+        if (accion == null || !ACCIONES.contains(accion)) throw ReglaNegocioException.invalido("Acción no válida.");
         return switch (accion) {
             case "ATENDER" -> exigir(estado, Set.of(PENDIENTE), "La solicitud ya fue atendida.", EN_ATENCION);
             case "RECHAZAR" -> exigir(estado, Set.of(PENDIENTE, EN_ATENCION), "Esta solicitud ya no se puede rechazar.", RECHAZADA);
@@ -64,7 +63,7 @@ public final class FlujoSolicitudVenta {
     }
 
     public static void validarPreparacion(String etapa) {
-        PreparacionMotos.validar(etapa);
+        EtapaPreparacion.validar(etapa);
     }
 
     private static String exigir(String estado, Set<String> permitidos, String mensaje, String siguiente) {
@@ -72,7 +71,7 @@ public final class FlujoSolicitudVenta {
         return siguiente;
     }
 
-    private static ResponseStatusException conflicto(String mensaje) {
-        return new ResponseStatusException(HttpStatus.CONFLICT, mensaje);
+    private static ReglaNegocioException conflicto(String mensaje) {
+        return ReglaNegocioException.conflicto(mensaje);
     }
 }

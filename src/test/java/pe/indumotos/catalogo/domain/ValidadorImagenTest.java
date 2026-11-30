@@ -8,7 +8,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class ValidadorImagenTest {
     private static byte[] png(int ancho, int alto) throws Exception {
@@ -26,14 +26,14 @@ class ValidadorImagenTest {
     @Test
     void rechazaFormatoTamanoYDimensionesInvalidas() throws Exception {
         byte[] imagen = png(400, 300);
-        assertThrows(ResponseStatusException.class, () -> ValidadorImagen.validar("image/gif", imagen.length, imagen));
-        assertThrows(ResponseStatusException.class,
+        assertThrows(ReglaNegocioException.class, () -> ValidadorImagen.validar("image/gif", imagen.length, imagen));
+        assertThrows(ReglaNegocioException.class,
             () -> ValidadorImagen.validar("image/png", ValidadorImagen.TAMANO_MAXIMO + 1, imagen));
         byte[] pequena = png(120, 120);
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> ValidadorImagen.validar("image/png", pequena.length, pequena));
-        assertEquals(400, error.getStatusCode().value());
+        assertEquals(ReglaNegocioException.Motivo.INVALIDO, error.motivo());
         byte[] basura = "no es una imagen".getBytes();
-        assertThrows(ResponseStatusException.class, () -> ValidadorImagen.validar("image/jpeg", basura.length, basura));
+        assertThrows(ReglaNegocioException.class, () -> ValidadorImagen.validar("image/jpeg", basura.length, basura));
     }
 }

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class FichaTecnicaTest {
     private static FichaTecnica combustion(Integer cc) {
@@ -29,17 +29,17 @@ class FichaTecnicaTest {
     void rechazaDatosDeBateriaEnUnaMotoACombustion() {
         var ficha = new FichaTecnica("COMBUSTION", null, 150, null, null, 500, null, null, null,
             null, null, null, null, false, 0);
-        var error = assertThrows(ResponseStatusException.class, ficha::normalizada);
-        assertEquals(400, error.getStatusCode().value());
-        assertTrue(error.getReason().contains("combustión"));
+        var error = assertThrows(ReglaNegocioException.class, ficha::normalizada);
+        assertEquals(ReglaNegocioException.Motivo.INVALIDO, error.motivo());
+        assertTrue(error.getMessage().contains("combustión"));
     }
 
     @Test
     void rechazaCilindradaEnUnaMotoElectrica() {
         var ficha = new FichaTecnica("ELECTRICA", null, 110, null, null, 1500, 60, "Litio 60V 20Ah",
             new BigDecimal("6"), null, null, null, null, false, 0);
-        var error = assertThrows(ResponseStatusException.class, ficha::normalizada);
-        assertTrue(error.getReason().contains("eléctrica"));
+        var error = assertThrows(ReglaNegocioException.class, ficha::normalizada);
+        assertTrue(error.getMessage().contains("eléctrica"));
     }
 
     @Test
@@ -52,13 +52,13 @@ class FichaTecnicaTest {
 
     @Test
     void validaRangosYMotorizacionDesconocida() {
-        assertThrows(ResponseStatusException.class, () -> combustion(10).normalizada());
-        assertThrows(ResponseStatusException.class, () -> combustion(2500).normalizada());
-        assertThrows(ResponseStatusException.class, () -> new FichaTecnica("DIESEL", null, null, null, null,
+        assertThrows(ReglaNegocioException.class, () -> combustion(10).normalizada());
+        assertThrows(ReglaNegocioException.class, () -> combustion(2500).normalizada());
+        assertThrows(ReglaNegocioException.class, () -> new FichaTecnica("DIESEL", null, null, null, null,
             null, null, null, null, null, null, null, null, false, 0).normalizada());
-        assertThrows(ResponseStatusException.class, () -> new FichaTecnica(null, null, null, BigDecimal.ZERO,
+        assertThrows(ReglaNegocioException.class, () -> new FichaTecnica(null, null, null, BigDecimal.ZERO,
             null, null, null, null, null, null, null, null, null, false, 0).normalizada());
-        assertThrows(ResponseStatusException.class, () -> new FichaTecnica(null, null, null, null, null,
+        assertThrows(ReglaNegocioException.class, () -> new FichaTecnica(null, null, null, null, null,
             null, null, null, null, null, null, null, null, false, 1000).normalizada());
     }
 

@@ -3,8 +3,7 @@ package pe.indumotos.seguridad.domain;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class PoliticaClaveTest {
     @Test
@@ -18,9 +17,9 @@ class PoliticaClaveTest {
 
     @Test
     void validarDevuelve400ConMensajeClaro() {
-        var error = assertThrows(ResponseStatusException.class, () -> PoliticaClave.validar("Indumotos2026"));
-        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-        assertEquals(PoliticaClave.MENSAJE, error.getReason());
+        var error = assertThrows(ReglaNegocioException.class, () -> PoliticaClave.validar("Indumotos2026"));
+        assertEquals(ReglaNegocioException.Motivo.INVALIDO, error.motivo());
+        assertEquals(PoliticaClave.MENSAJE, error.getMessage());
         assertDoesNotThrow(() -> PoliticaClave.validar("Indumotos-2026"));
     }
 
@@ -38,9 +37,9 @@ class PoliticaClaveTest {
         assertTrue(PoliticaClave.contieneDatoPersonal("Rios-Clave2026", "cmendoza", "Carlos Mendoza Ríos")); // sin tilde también
         assertFalse(PoliticaClave.contieneDatoPersonal("Kx7#mPq2-Lw9z", "cmendoza", "Carlos Mendoza Ríos"));
         assertFalse(PoliticaClave.contieneDatoPersonal("Ana-2026!xyzw", "ana", "Ana Li")); // palabras de menos de 4 letras no cuentan
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> PoliticaClave.validar("Mendoza-2026!x", "cmendoza", "Carlos Mendoza Ríos"));
-        assertEquals(PoliticaClave.MENSAJE_PERSONAL, error.getReason());
+        assertEquals(PoliticaClave.MENSAJE_PERSONAL, error.getMessage());
     }
 
     @Test

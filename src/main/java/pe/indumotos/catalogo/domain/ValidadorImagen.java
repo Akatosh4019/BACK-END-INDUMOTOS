@@ -3,8 +3,7 @@ package pe.indumotos.catalogo.domain;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import javax.imageio.ImageIO;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 /** Reglas comunes para imágenes del catálogo: JPG o PNG, hasta 3 MB y entre 200 y 5000 px por lado. */
 public final class ValidadorImagen {
@@ -27,7 +26,7 @@ public final class ValidadorImagen {
         }
     }
 
-    private static ResponseStatusException invalida(String mensaje) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
+    private static ReglaNegocioException invalida(String mensaje) {
+        return ReglaNegocioException.invalido(mensaje);
     }
 }

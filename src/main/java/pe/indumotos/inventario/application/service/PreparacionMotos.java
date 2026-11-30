@@ -1,10 +1,9 @@
 package pe.indumotos.inventario.application.service;
 
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.inventario.domain.EtapaPreparacion;
 
 /**
  * Preparación física de cada moto (en caja, en espera, en ensamblaje, armada). Es un dato de la moto,
@@ -16,17 +15,13 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class PreparacionMotos {
-    public static final String ARMADA = "ARMADA";
-    public static final List<String> ETAPAS = List.of("EN_CAJA", "EN_ESPERA", "EN_ENSAMBLAJE", ARMADA);
+    public static final String ARMADA = EtapaPreparacion.ARMADA;
 
     private final JdbcTemplate jdbc;
 
     public PreparacionMotos(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    public static void validar(String etapa) {
-        if (etapa == null || !ETAPAS.contains(etapa))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Preparación no válida.");
-    }
+    public static void validar(String etapa) { EtapaPreparacion.validar(etapa); }
 
     /** Registra la etapa de una moto; {@code actorId} es el id del usuario que la confirma. */
     public void registrar(long motoId, String etapa, String motivo, long actorId) {

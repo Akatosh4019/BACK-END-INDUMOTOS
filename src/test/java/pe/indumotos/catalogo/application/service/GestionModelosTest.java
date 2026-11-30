@@ -9,6 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
+import pe.indumotos.shared.domain.ReglaNegocioException;
 
 class GestionModelosTest {
     @Test
@@ -23,9 +24,9 @@ class GestionModelosTest {
     @Test
     void rechazaFotosInvalidasAntesDeTocarLaBase() {
         var fotos = new FotosModelo(mock(JdbcTemplate.class));
-        var error = assertThrows(ResponseStatusException.class,
+        var error = assertThrows(ReglaNegocioException.class,
             () -> fotos.agregar(1L, null, "application/pdf", new byte[]{1, 2, 3}, "admin"));
-        assertEquals(400, error.getStatusCode().value());
+        assertEquals(ReglaNegocioException.Motivo.INVALIDO, error.motivo());
     }
 
     @Test

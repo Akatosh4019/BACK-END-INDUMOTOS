@@ -17,12 +17,11 @@ public final class ReglasVenta {
         return v;
     }
 
-    public static FiltroMotos filtroMotos(String marca, String modelo, String color, String chasis) {
-        var f = new FiltroMotos(filtro(marca), filtro(modelo), filtro(color), filtro(chasis));
-        if (f.marca().isEmpty() && f.modelo().isEmpty() && f.color().isEmpty() && f.chasis().isEmpty())
-            throw ReglaNegocioException.invalido("Selecciona un filtro o escribe el chasis para buscar.");
+    public static FiltroMotos filtroMotos(String marca, String modelo, String color, String chasis, Long ubicacionId) {
+        var f = new FiltroMotos(filtro(marca), filtro(modelo), filtro(color), filtro(chasis), ubicacionId);
         if (!f.chasis().isEmpty() && f.chasis().length() < 4)
             throw ReglaNegocioException.invalido("Escribe al menos cuatro caracteres del chasis.");
+        if (ubicacionId != null && ubicacionId <= 0) throw ReglaNegocioException.invalido("Ubicación no válida.");
         return f;
     }
 

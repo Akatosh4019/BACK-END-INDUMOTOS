@@ -3,9 +3,10 @@ package pe.indumotos.ventas.domain;
 import java.time.OffsetDateTime;
 
 /**
- * Unidad vista desde Ventas. Nunca lleva el chasis completo, el motor ni la DUA (solo {@code chasisVista}).
- * {@code solicitudesActivas}: cuántos pedidos abiertos tiene, de cualquier vendedor.
+ * Unidad vista desde Ventas. Lleva chasis completo, motor, DUA e ítem porque el vendedor y Facturación los copian para
+ * distinguir unidades del mismo modelo y color (documento de flujo comercial).
+ * {@code armadoPendiente}: tiene un pedido de ensamblaje sin terminar.
  */
-public record MotoVenta(long id, String marca, String modelo, String color, String chasisVista, String ubicacion,
-    String preparacion, String disponibilidad, String motivo, boolean puedeSolicitar,
-    boolean solicitudPropiaActiva, int solicitudesActivas, OffsetDateTime actualizadoEn) {}
+public record MotoVenta(long id, String marca, String modelo, String color, String chasis, String numeroMotor,
+    String dua, String itemDua, String ubicacion, String preparacion, String disponibilidad, String motivo,
+    boolean puedeSolicitar, boolean solicitudPropiaActiva, boolean armadoPendiente, OffsetDateTime actualizadoEn) {}

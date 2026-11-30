@@ -52,6 +52,13 @@ public final class DatosTrabajador {
         return digitos.substring(0, 3) + " " + digitos.substring(3, 6) + " " + digitos.substring(6);
     }
 
+    /** Al registrar o editar un trabajador el celular es obligatorio (mismo formato que {@link #telefono}). */
+    public static String telefonoObligatorio(String valor) {
+        String telefono = telefono(valor);
+        if (telefono == null) throw invalido("Escribe el celular: 9 dígitos que empiecen con 9");
+        return telefono;
+    }
+
     private static ReglaNegocioException invalido(String mensaje) {
         return ReglaNegocioException.invalido(mensaje);
     }

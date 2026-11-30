@@ -29,6 +29,14 @@ public class DisponibilidadService implements DisponibilidadUseCase {
         return derivar(motos.hechos(id).orElseThrow(()->ReglaNegocioException.noEncontrado("Moto no encontrada")));
     }
 
+    @Override
+    public List<Unidad> consultarVarias(List<Long> ids){
+        if(ids.isEmpty())return List.of();
+        var porId=new java.util.HashMap<Long,Hechos>();
+        motos.hechosVarios(ids).forEach(h->porId.put(h.id(),h));
+        return ids.stream().filter(porId::containsKey).map(id->derivar(porId.get(id))).toList();
+    }
+
     /**
      * HU-22: decide un único estado con prioridad VENDIDA, EN_TRANSITO, BLOQUEADA, EN_REVISION,
      * ASIGNADA, SIN_UBICACION y DISPONIBLE. Solo una moto DISPONIBLE puede ofrecerse al cliente.

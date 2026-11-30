@@ -16,10 +16,13 @@ import pe.indumotos.ventas.domain.CabeceraSolicitud;
 import pe.indumotos.ventas.domain.CuentaVentas;
 import pe.indumotos.ventas.domain.EventoSolicitud;
 import pe.indumotos.ventas.domain.FiltroMotos;
+import pe.indumotos.ventas.domain.FotoMoto;
+import pe.indumotos.ventas.domain.FlujoPedidoArmado;
 import pe.indumotos.ventas.domain.FlujoSolicitudVenta;
 import pe.indumotos.ventas.domain.OpcionMoto;
+import pe.indumotos.ventas.domain.SedeBusqueda;
 
-/** Adaptador de salida: solicitudes de venta en PostgreSQL (V45, V46, V47). Todo el SQL de las solicitudes está aquí. */
+/** Adaptador de salida: solicitudes de venta en PostgreSQL (V45–V47, V55). Todo el SQL de las solicitudes está aquí. */
 @Repository
 public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
     /** "('CANCELACION_SOLICITADA','EN_ATENCION','PENDIENTE')", generado desde FlujoSolicitudVenta. */
@@ -27,7 +30,13 @@ public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
         .map(e -> "'" + e + "'").collect(Collectors.joining(",", "(", ")"));
     private static final String FILTRO_MOTOS = " FROM motocicleta WHERE (?='' OR lower(marca)=lower(?)) "
         + "AND (?='' OR lower(modelo)=lower(?)) AND (?='' OR lower(color)=lower(?)) AND (?='' OR upper(chasis_completo)=upper(?) "
-        + "OR (length(?)=4 AND right(upper(chasis_completo),4)=upper(?)))";
+        + "OR (length(?)=4 AND right(upper(chasis_completo),4)=upper(?))) "
+        + "AND (?::bigint IS NULL OR EXISTS(SELECT 1 FROM motocicleta_ubicacion_actual a "
+        + "WHERE a.id_motocicleta=motocicleta.id_motocicleta AND a.id_ubicacion=?))";
+
+    /** Estados de un pedido de ensamblaje sin terminar, desde FlujoPedidoArmado. */
+    private static final String ARMADO_ACTIVO = FlujoPedidoArmado.ACTIVOS.stream().sorted()
+        .map(e -> "'" + e + "'").collect(Collectors.joining(",", "(", ")"));
 
     private record Condicion(String sql, List<Object> parametros) {}
 
@@ -43,6 +52,28 @@ public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
     }
 
     @Override
+    public List<SedeBusqueda> ubicaciones() {
+        return jdbc.query("SELECT DISTINCT u.id_ubicacion, u.nombre FROM ubicacion u "
+            + "JOIN motocicleta_ubicacion_actual a ON a.id_ubicacion=u.id_ubicacion ORDER BY u.nombre",
+            (rs, n) -> new SedeBusqueda(rs.getLong(1), rs.getString(2)));
+    }
+
+    /**
+     * Foto de la galería del catálogo (V40, cargada por Administración o por V63): primero la del color exacto,
+     * luego la general del modelo, luego la portada. Es la misma fuente que usa la Vitrina.
+     */
+    @Override
+    public Optional<FotoMoto> foto(long motoId) {
+        var fotos=jdbc.query("SELECT f.mime,f.contenido FROM motocicleta m JOIN catalogo_modelo c ON lower(btrim(c.marca))=lower(btrim(m.marca)) AND lower(btrim(c.modelo))=lower(btrim(m.modelo)) " +
+            "JOIN catalogo_modelo_foto f ON f.id_modelo=c.id_modelo WHERE m.id_motocicleta=? AND (f.color IS NULL OR lower(btrim(f.color))=lower(btrim(m.color))) " +
+            "ORDER BY (f.color IS NOT NULL) DESC,f.orden,f.id_foto LIMIT 1",(rs,n)->new FotoMoto(rs.getString(1),rs.getBytes(2)),motoId);
+        if(!fotos.isEmpty())return Optional.of(fotos.getFirst());
+        var portada=jdbc.query("SELECT c.imagen_mime,c.imagen_contenido FROM motocicleta m JOIN catalogo_modelo c ON lower(btrim(c.marca))=lower(btrim(m.marca)) AND lower(btrim(c.modelo))=lower(btrim(m.modelo)) " +
+            "WHERE m.id_motocicleta=? AND c.imagen_contenido IS NOT NULL",(rs,n)->new FotoMoto(rs.getString(1),rs.getBytes(2)),motoId);
+        return portada.stream().findFirst();
+    }
+
+    @Override
     public List<OpcionMoto> opciones() {
         return jdbc.query("SELECT DISTINCT marca, modelo, color FROM motocicleta ORDER BY marca, modelo, color",
             (rs, n) -> new OpcionMoto(rs.getString(1), rs.getString(2), rs.getString(3)));
@@ -50,7 +81,7 @@ public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
 
     private static Object[] filtros(FiltroMotos f) {
         return new Object[] {f.marca(), f.marca(), f.modelo(), f.modelo(), f.color(), f.color(),
-            f.chasis(), f.chasis(), f.chasis(), f.chasis()};
+            f.chasis(), f.chasis(), f.chasis(), f.chasis(), f.ubicacionId(), f.ubicacionId()};
     }
 
     @Override
@@ -61,7 +92,7 @@ public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
 
     @Override
     public List<Long> buscarMotos(FiltroMotos filtro, int limite, long desde) {
-        var parametros = new ArrayList<Object>(List.of(filtros(filtro)));
+        var parametros = new ArrayList<Object>(java.util.Arrays.asList(filtros(filtro)));
         parametros.add(limite);
         parametros.add(desde);
         return jdbc.query("SELECT id_motocicleta" + FILTRO_MOTOS + " ORDER BY marca, modelo, chasis_completo LIMIT ? OFFSET ?",
@@ -76,14 +107,16 @@ public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
         var parametros = new ArrayList<Object>();
         parametros.add(cuentaId);
         parametros.addAll(motoIds);
-        jdbc.query("SELECT m.id_motocicleta, "
+        jdbc.query("SELECT m.id_motocicleta, m.numero_motor, m.dua, m.item_dua, "
             + "(SELECT p.estado FROM preparacion_motocicleta_evento p WHERE p.id_motocicleta=m.id_motocicleta "
             + "ORDER BY p.id_evento DESC LIMIT 1), "
             + "(SELECT count(*) FROM solicitud_venta s WHERE s.id_motocicleta=m.id_motocicleta AND s.estado IN " + ACTIVOS + "), "
             + "EXISTS(SELECT 1 FROM solicitud_venta s WHERE s.id_motocicleta=m.id_motocicleta AND s.id_solicitante=? "
-            + "AND s.estado IN " + ACTIVOS + ") "
+            + "AND s.estado IN " + ACTIVOS + "), "
+            + "EXISTS(SELECT 1 FROM pedido_armado a WHERE a.id_motocicleta=m.id_motocicleta AND a.estado IN " + ARMADO_ACTIVO + ") "
             + "FROM motocicleta m WHERE m.id_motocicleta IN (" + marcadores(motoIds.size()) + ")",
-            rs -> { extras.put(rs.getLong(1), new ExtraMoto(rs.getString(2), rs.getInt(3), rs.getBoolean(4))); },
+            rs -> { extras.put(rs.getLong(1), new ExtraMoto(rs.getString(2), rs.getString(3), rs.getString(4),
+                rs.getString(5), rs.getInt(6), rs.getBoolean(7), rs.getBoolean(8))); },
             parametros.toArray());
         return extras;
     }
@@ -124,6 +157,13 @@ public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
     }
 
     @Override
+    public void editar(long id, boolean requiereArmado, String observacion) {
+        // clock_timestamp: la versión cambia aunque la edición ocurra en la misma transacción que la creación.
+        jdbc.update("UPDATE solicitud_venta SET requiere_armado=?, observacion=?, actualizada_en=clock_timestamp() "
+            + "WHERE id_solicitud=?", requiereArmado, observacion, id);
+    }
+
+    @Override
     public void cambiarEstado(long id, String estado) {
         jdbc.update("UPDATE solicitud_venta SET estado=?, actualizada_en=CURRENT_TIMESTAMP WHERE id_solicitud=?", estado, id);
     }
@@ -134,8 +174,14 @@ public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
     }
 
     @Override
-    public void marcarActualizada(long id) {
-        jdbc.update("UPDATE solicitud_venta SET actualizada_en=CURRENT_TIMESTAMP WHERE id_solicitud=?", id);
+    public void asignarResponsableSiFalta(long id, long responsableId) {
+        jdbc.update("UPDATE solicitud_venta SET id_responsable=coalesce(id_responsable, ?) WHERE id_solicitud=?", responsableId, id);
+    }
+
+    @Override
+    public boolean marcarVista(long id, long lectorId) {
+        return jdbc.update("UPDATE solicitud_venta SET vista_por=?, vista_en=CURRENT_TIMESTAMP "
+            + "WHERE id_solicitud=? AND vista_en IS NULL", lectorId, id) > 0;
     }
 
     @Override
@@ -200,12 +246,15 @@ public class JdbcSolicitudVentaRepository implements SolicitudVentaRepository {
         Map<Long, Fila> filas = new HashMap<>();
         if (ids.isEmpty()) return filas;
         jdbc.query("SELECT s.id_solicitud, s.id_motocicleta, u.nombre_usuario, r.nombre_usuario, t.nombre, s.estado, "
-            + "s.requiere_armado, s.observacion, s.creada_en, s.actualizada_en FROM solicitud_venta s "
+            + "s.requiere_armado, s.observacion, s.creada_en, s.actualizada_en, l.nombre_usuario, s.vista_en "
+            + "FROM solicitud_venta s "
             + "JOIN usuario u ON u.id_usuario=s.id_solicitante LEFT JOIN usuario r ON r.id_usuario=s.id_responsable "
+            + "LEFT JOIN usuario l ON l.id_usuario=s.vista_por "
             + "LEFT JOIN ubicacion t ON t.id_ubicacion=s.id_tienda WHERE s.id_solicitud IN (" + marcadores(ids.size()) + ")",
             rs -> { filas.put(rs.getLong(1), new Fila(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4),
                 rs.getString(5), rs.getString(6), rs.getBoolean(7), rs.getString(8),
-                rs.getObject(9, OffsetDateTime.class), rs.getObject(10, OffsetDateTime.class))); },
+                rs.getObject(9, OffsetDateTime.class), rs.getObject(10, OffsetDateTime.class), rs.getString(11),
+                rs.getObject(12, OffsetDateTime.class))); },
             ids.toArray());
         return filas;
     }

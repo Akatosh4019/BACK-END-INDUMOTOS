@@ -27,6 +27,10 @@ public interface RegistroTrabajadoresUseCase {
     record EventoClave(OffsetDateTime fecha, String actor, String origen) {}
 
     /** Roles activos para el formulario de nuevo trabajador; Administración va al final. */
+    record Disponibilidad(String nombreUsuario, boolean disponible) {}
+
+    Disponibilidad disponibilidad(String nombreUsuario);
+
     List<RolAsignable> rolesAsignables();
 
     PaginaUsuarios listar(String buscar, String rol, String estado, long sede, int pagina, int tamano);

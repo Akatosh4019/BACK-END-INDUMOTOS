@@ -35,6 +35,12 @@ public class RegistroTrabajadores implements RegistroTrabajadoresUseCase {
     }
 
     @Override
+    public Disponibilidad disponibilidad(String nombreUsuario) {
+        String normalizado = nombreUsuario.trim().toLowerCase(java.util.Locale.ROOT);
+        return new Disponibilidad(normalizado, !trabajadores.existeUsuario(normalizado));
+    }
+
+    @Override
     public List<RolAsignable> rolesAsignables() {
         return trabajadores.rolesActivos().stream().map(rol -> {
             var regla = PoliticaSedes.regla(rol.codigo());
@@ -75,14 +81,14 @@ public class RegistroTrabajadores implements RegistroTrabajadoresUseCase {
                 PoliticaSedes.requiereTienda(rol) ? "Elige la tienda donde trabajará" : "Elige la sede donde trabaja");
         String usuario = datos.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         var documento = DatosTrabajador.documento(datos.tipoDocumento(), datos.documento());
-        String correo = DatosTrabajador.correo(datos.correo());
+        String correo = DatosTrabajador.correo(datos.correo()); // opcional: la recuperación va por Administración
         PoliticaClave.validar(datos.clave(), usuario, datos.nombreCompleto());
         // La contraseña inicial la conoce Administración: el trabajador deberá cambiarla al ingresar
         // (salvo la cuenta compartida de Vitrina, cuya contraseña gestiona Administración).
         boolean debeCambiar = !PoliticaClave.esCuentaCompartida(rol);
         auditoria.registrarActor(actor);
         long id = trabajadores.crear(new Alta(rolId, datos.nombreCompleto().trim(), usuario, encoder.encode(datos.clave()),
-            documento.tipo(), documento.numero(), DatosTrabajador.telefono(datos.telefono()), correo, actor,
+            documento.tipo(), documento.numero(), DatosTrabajador.telefonoObligatorio(datos.telefono()), correo, actor,
             debeCambiar, debeCambiar ? PoliticaClave.venceTemporal() : null));
         sedes.guardar(id, sedesElegidas, datos.sedePrincipalId(), rol, actor);
         return new UsuarioCreado(id, datos.nombreCompleto().trim(), usuario, rol);
@@ -122,8 +128,9 @@ public class RegistroTrabajadores implements RegistroTrabajadoresUseCase {
         if (anterior == null) throw ReglaNegocioException.noEncontrado("Trabajador no encontrado");
         String usuario = cambio.nombreUsuario().trim().toLowerCase(Locale.ROOT);
         var documento = DatosTrabajador.documento(cambio.tipoDocumento(), cambio.documento());
+        String correo = DatosTrabajador.correo(cambio.correo());
         trabajadores.actualizarDatos(id, cambio.nombreCompleto().trim(), usuario, documento.tipo(), documento.numero(),
-            DatosTrabajador.telefono(cambio.telefono()), DatosTrabajador.correo(cambio.correo()), !anterior.equals(usuario));
+            DatosTrabajador.telefonoObligatorio(cambio.telefono()), correo, !anterior.equals(usuario));
         return ficha(id);
     }
 

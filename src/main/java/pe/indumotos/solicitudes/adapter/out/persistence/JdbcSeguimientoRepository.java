@@ -34,6 +34,12 @@ public class JdbcSeguimientoRepository implements SeguimientoRepository {
     }
 
     @Override
+    public boolean enviadaAlmacen(long id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT enviada_almacen_en IS NOT NULL FROM solicitud_ensamblaje WHERE id_solicitud=?", Boolean.class, id));
+    }
+
+    @Override
     public boolean unidadesCompletas(long id) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
             "SELECT NOT EXISTS (SELECT 1 FROM solicitud_ensamblaje_detalle d " +

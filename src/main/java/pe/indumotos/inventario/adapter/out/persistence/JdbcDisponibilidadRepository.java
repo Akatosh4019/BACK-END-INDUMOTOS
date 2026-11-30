@@ -26,9 +26,8 @@ public class JdbcDisponibilidadRepository implements DisponibilidadRepository {
             "ORDER BY chasis_completo LIMIT " + limite + " OFFSET ?", (rs,n)->rs.getLong(1), patron, desde);
     }
 
-    @Override
-    public Optional<Hechos> hechos(long id) {
-        return jdbc.query("SELECT m.id_motocicleta,m.chasis_completo,m.marca,m.modelo,m.color,u.nombre," +
+    /** Hechos que deciden el estado de la moto (una fila por moto). */
+    private static final String HECHOS = "SELECT m.id_motocicleta,m.chasis_completo,m.marca,m.modelo,m.color,u.nombre," +
             "a.ocurrido_en,ua.nombre_usuario," +
             "v.vendida_en,uv.nombre_usuario," +
             "e.despachado_en,ue.nombre_usuario," +
@@ -53,15 +52,28 @@ public class JdbcDisponibilidadRepository implements DisponibilidadRepository {
             "WHERE x.id_motocicleta=m.id_motocicleta AND x.retirada_en IS NULL " +
             "AND NOT EXISTS(SELECT 1 FROM envio_solicitud_motocicleta z WHERE z.id_motocicleta=x.id_motocicleta " +
             "AND z.recibido_en IS NOT NULL) LIMIT 1) s ON true " +
-            "LEFT JOIN usuario us ON us.id_usuario=s.id_asignador " +
-            "WHERE m.id_motocicleta=?",
-            (rs,n)->new Hechos(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),
+            "LEFT JOIN usuario us ON us.id_usuario=s.id_asignador ";
+
+    private static Hechos fila(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Hechos(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),
                 rs.getString(6),rs.getObject(7,OffsetDateTime.class),rs.getString(8),
                 rs.getObject(9,OffsetDateTime.class),rs.getString(10),
                 rs.getObject(11,OffsetDateTime.class),rs.getString(12),
                 rs.getString(13),rs.getString(14),rs.getObject(15,OffsetDateTime.class),rs.getString(16),
                 rs.getString(17),rs.getObject(18,OffsetDateTime.class),rs.getString(19),
-                rs.getObject(20,OffsetDateTime.class),rs.getString(21)),id).stream().findFirst();
+                rs.getObject(20,OffsetDateTime.class),rs.getString(21));
+    }
+
+    @Override
+    public Optional<Hechos> hechos(long id) {
+        return jdbc.query(HECHOS + "WHERE m.id_motocicleta=?", (rs,n)->fila(rs), id).stream().findFirst();
+    }
+
+    @Override
+    public List<Hechos> hechosVarios(List<Long> ids) {
+        if (ids.isEmpty()) return List.of();
+        return jdbc.query(HECHOS + "WHERE m.id_motocicleta IN (" + String.join(",", java.util.Collections.nCopies(ids.size(), "?")) + ")",
+            (rs,n)->fila(rs), ids.toArray());
     }
 
     @Override

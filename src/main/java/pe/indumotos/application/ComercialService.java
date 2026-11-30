@@ -50,16 +50,37 @@ public class ComercialService {
         return jdbc.query("SELECT DISTINCT marca,modelo,color FROM motocicleta ORDER BY marca,modelo,color",
             (rs,n)->new Opcion(rs.getString(1),rs.getString(2),rs.getString(3)));
     }
+    public record Sede(long id,String nombre) {}
+    public List<Sede> ubicacionesBusqueda() {
+        return jdbc.query("SELECT DISTINCT u.id_ubicacion,u.nombre FROM ubicacion u JOIN motocicleta_ubicacion_actual a ON a.id_ubicacion=u.id_ubicacion ORDER BY u.nombre",
+            (rs,n)->new Sede(rs.getLong(1),rs.getString(2)));
+    }
+    public record Imagen(String mime,byte[] bytes) {}
+    public Imagen imagen(long motoId) {
+        var fotos=jdbc.query("SELECT f.mime,f.contenido FROM motocicleta m JOIN catalogo_modelo c ON lower(btrim(c.marca))=lower(btrim(m.marca)) AND lower(btrim(c.modelo))=lower(btrim(m.modelo)) " +
+            "JOIN catalogo_modelo_foto f ON f.id_modelo=c.id_modelo WHERE m.id_motocicleta=? AND (f.color IS NULL OR lower(btrim(f.color))=lower(btrim(m.color))) " +
+            "ORDER BY (f.color IS NOT NULL) DESC,f.orden,f.id_foto LIMIT 1",(rs,n)->new Imagen(rs.getString(1),rs.getBytes(2)),motoId);
+        if(!fotos.isEmpty())return fotos.getFirst();
+        var portada=jdbc.query("SELECT c.imagen_mime,c.imagen_contenido FROM motocicleta m JOIN catalogo_modelo c ON lower(btrim(c.marca))=lower(btrim(m.marca)) AND lower(btrim(c.modelo))=lower(btrim(m.modelo)) " +
+            "WHERE m.id_motocicleta=? AND c.imagen_contenido IS NOT NULL",(rs,n)->new Imagen(rs.getString(1),rs.getBytes(2)),motoId);
+        if(portada.isEmpty())throw error(HttpStatus.NOT_FOUND,"Este modelo todavía no tiene foto.");
+        return portada.getFirst();
+    }
     public Pagina<Moto> buscar(String marca,String modelo,String color,String chasis,int pagina,String actor) {
+        return buscar(marca,modelo,color,chasis,null,pagina,actor);
+    }
+    public Pagina<Moto> buscar(String marca,String modelo,String color,String chasis,Long ubicacionId,int pagina,String actor) {
         pagina(pagina);
         String ma=limpiar(marca),mo=limpiar(modelo),co=limpiar(color),ch=limpiar(chasis);
-        if(ma.isEmpty() && mo.isEmpty() && co.isEmpty() && ch.isEmpty())
+        if(ma.isEmpty() && mo.isEmpty() && co.isEmpty() && ch.isEmpty() && ubicacionId==null)
             throw error(HttpStatus.BAD_REQUEST,"Selecciona un filtro o escribe el chasis para buscar.");
         if(!ch.isEmpty() && ch.length()<4) throw error(HttpStatus.BAD_REQUEST,"Escribe al menos cuatro caracteres del chasis.");
         String where=" FROM motocicleta WHERE (?='' OR lower(marca)=lower(?)) AND (?='' OR lower(modelo)=lower(?)) " +
             "AND (?='' OR lower(color)=lower(?)) AND (?='' OR upper(chasis_completo)=upper(?) OR " +
             "(length(?)=4 AND right(upper(chasis_completo),4)=upper(?)))";
-        Object[] args={ma,ma,mo,mo,co,co,ch,ch,ch,ch};
+        if(ubicacionId!=null && ubicacionId<=0)throw error(HttpStatus.BAD_REQUEST,"Ubicación no válida.");
+        where += " AND (?::bigint IS NULL OR EXISTS(SELECT 1 FROM motocicleta_ubicacion_actual a WHERE a.id_motocicleta=motocicleta.id_motocicleta AND a.id_ubicacion=?))";
+        Object[] args={ma,ma,mo,mo,co,co,ch,ch,ch,ch,ubicacionId,ubicacionId};
         long total=jdbc.queryForObject("SELECT count(*)"+where,Long.class,args);
         var parametros=new ArrayList<Object>(Arrays.asList(args));parametros.add((long)pagina*10);
         var ids=jdbc.query("SELECT id_motocicleta"+where+" ORDER BY marca,modelo,chasis_completo LIMIT 10 OFFSET ?",
@@ -122,6 +143,18 @@ public class ComercialService {
         verificarAcceso(id,actor);
         return jdbc.query("SELECT e.estado,e.motivo,u.nombre_usuario,e.fecha FROM solicitud_venta_evento e JOIN usuario u ON u.id_usuario=e.id_actor WHERE id_solicitud=? ORDER BY id_evento",
             (rs,n)->new Evento(rs.getString(1),rs.getString(2),rs.getString(3),rs.getObject(4,OffsetDateTime.class)),id);
+    }
+    @Transactional
+    public Solicitud editar(long id,boolean requiereArmado,String observacion,String motivo,OffsetDateTime version,String actor) {
+        var s=bloquear(id);var c=cuenta(actor);
+        if(s.solicitanteId()!=c.id())throw error(HttpStatus.FORBIDDEN,"Solo puedes editar tus solicitudes.");
+        if(!s.estado().equals("PENDIENTE"))throw error(HttpStatus.CONFLICT,"Solo puedes editar una solicitud pendiente; Facturación ya pudo comenzar su atención.");
+        var actual=detalle(id,actor);
+        if(version==null || !version.isEqual(actual.actualizadaEn()))throw error(HttpStatus.CONFLICT,"La solicitud cambió. Ábrela nuevamente antes de editar.");
+        String nota=texto(observacion,false),razon=texto(motivo,true);
+        jdbc.update("UPDATE solicitud_venta SET requiere_armado=?,observacion=?,actualizada_en=clock_timestamp() WHERE id_solicitud=?",requiereArmado,nota,id);
+        evento(id,"EDITADA",razon,c.id());
+        return detalle(id,actor);
     }
     @Transactional
     public Solicitud cancelar(long id,String motivo,String actor) {

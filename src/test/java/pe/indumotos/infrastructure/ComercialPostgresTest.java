@@ -73,6 +73,25 @@ class ComercialPostgresTest {
         assertThrows(ResponseStatusException.class,()->registro.guardar(llegada,1,b,"admin"));
         assertTrue(registro.consultar(llegada).borradores().isEmpty());
     });}
+    @Test void filtroUbicacionSeAplicaAntesDePaginar(){caso(id->{
+        long tienda=jdbc.queryForObject("SELECT id_ubicacion FROM ubicacion WHERE codigo='PURUCHUCO_TIENDA'",Long.class);
+        assertEquals(1,servicio.buscar("","","","",tienda,0,"sixto").totalElementos());
+        assertEquals(0,servicio.buscar("RONCO","","","",999999L,0,"sixto").totalElementos());
+        assertTrue(servicio.ubicacionesBusqueda().stream().anyMatch(u->u.id()==tienda));
+    });}
+    @Test void edicionSoloPropiaPendienteConVersionYConservaStock(){caso(id->{
+        var original=servicio.crear(id,false,"Primera indicación","sixto");
+        assertThrows(ResponseStatusException.class,()->servicio.editar(original.id(),true,"Nueva","Corregir",original.actualizadaEn(),"otro"));
+        assertThrows(ResponseStatusException.class,()->servicio.editar(original.id(),true,"Nueva","Corregir",null,"sixto"));
+        var editada=servicio.editar(original.id(),true,"Necesita armado","Cliente lo pidió",original.actualizadaEn(),"sixto");
+        assertTrue(editada.requiereArmado());assertEquals("Necesita armado",editada.observacion());
+        assertEquals(original.motocicletaId(),editada.motocicletaId());assertTrue(disponibilidad.consultar(id).puedeOfrecerse());
+        assertTrue(servicio.historial(editada.id(),"sixto").stream().anyMatch(e->e.estado().equals("EDITADA")));
+        assertThrows(ResponseStatusException.class,()->servicio.editar(original.id(),false,"Obsoleta","Cambiar",original.actualizadaEn(),"sixto"));
+        servicio.marcarVista(original.id(),"admin");
+        assertThrows(ResponseStatusException.class,()->servicio.editar(editada.id(),false,"Tarde","Cambiar",editada.actualizadaEn(),"sixto"));
+    });}
+    @Test void fotoSinCargaNoDevuelveImagenInventada(){caso(id->{assertThrows(ResponseStatusException.class,()->servicio.imagen(id));});}
     @Test void filtrosYPreparacionNoInventada(){caso(id->{
         var r=servicio.buscar("RONCO","CITY","GRIS","",0,"sixto");assertEquals(1,r.totalElementos());
         assertEquals(id,r.items().getFirst().id());assertEquals("SIN_CONFIRMAR",r.items().getFirst().preparacion());

@@ -21,16 +21,16 @@ import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import pe.indumotos.seguridad.application.service.PermisoService;
-import pe.indumotos.seguridad.adapter.out.persistence.SesionRenovableRepository;
+import pe.indumotos.seguridad.application.port.out.SesionesRenovablesPort;
 import java.util.UUID;
 
 @Configuration
 public class SecurityConfig {
     private final JdbcTemplate jdbc;
     private final PermisoService permisos;
-    private final SesionRenovableRepository sesiones;
+    private final SesionesRenovablesPort sesiones;
 
-    public SecurityConfig(JdbcTemplate jdbc, PermisoService permisos, SesionRenovableRepository sesiones) {
+    public SecurityConfig(JdbcTemplate jdbc, PermisoService permisos, SesionesRenovablesPort sesiones) {
         this.jdbc = jdbc;
         this.permisos = permisos;
         this.sesiones = sesiones;

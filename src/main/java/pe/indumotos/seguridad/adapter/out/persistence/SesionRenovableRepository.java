@@ -13,10 +13,10 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import pe.indumotos.seguridad.application.port.out.SesionesRenovablesPort;
 
 @Repository
-public class SesionRenovableRepository {
-    public record Renovacion(String token, String usuario, long version, Instant limite) {}
+public class SesionRenovableRepository implements SesionesRenovablesPort {
     private static final long INACTIVIDAD_MINUTOS = 30;
     private static final long DURACION_HORAS = 8;
     private final JdbcTemplate jdbc;

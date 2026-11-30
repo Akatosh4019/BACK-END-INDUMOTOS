@@ -8,9 +8,10 @@ import java.time.Instant;
 import java.util.HexFormat;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import pe.indumotos.seguridad.application.port.out.TokensRevocadosPort;
 
 @Repository
-public class JdbcTokenRevocationRepository {
+public class JdbcTokenRevocationRepository implements TokensRevocadosPort {
     private final JdbcTemplate jdbc;
 
     public JdbcTokenRevocationRepository(JdbcTemplate jdbc) {

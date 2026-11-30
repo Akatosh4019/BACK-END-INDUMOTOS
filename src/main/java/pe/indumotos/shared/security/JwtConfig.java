@@ -13,7 +13,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import pe.indumotos.seguridad.adapter.out.persistence.JdbcTokenRevocationRepository;
+import pe.indumotos.seguridad.application.port.out.TokensRevocadosPort;
 
 @Configuration
 public class JwtConfig {
@@ -32,7 +32,7 @@ public class JwtConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey key, JdbcTokenRevocationRepository revocados) {
+    public JwtDecoder jwtDecoder(SecretKey key, TokensRevocadosPort revocados) {
         JwtDecoder firmado = NimbusJwtDecoder.withSecretKey(key).build();
         return token -> {
             var jwt = firmado.decode(token);

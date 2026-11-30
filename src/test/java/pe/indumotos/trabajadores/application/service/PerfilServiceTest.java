@@ -27,10 +27,9 @@ class PerfilServiceTest {
     }
 
     @Test
-    void vacioQuitaElTelefono() {
-        assertNull(PerfilService.celularPeruano(""));
-        assertNull(PerfilService.celularPeruano("   "));
-        assertNull(PerfilService.celularPeruano(null));
+    void elTelefonoEsObligatorio() {
+        for (String vacio : new String[] {"", "   ", null})
+            assertThrows(ReglaNegocioException.class, () -> PerfilService.celularPeruano(vacio));
     }
 
     @Test

@@ -98,8 +98,8 @@ public class PerfilService implements PerfilUseCase {
         return sesiones.cerrarOtras(actor, sesionActual);
     }
 
-    /** Misma regla que Trabajadores (DatosTrabajador.telefono): celular peruano, vacío quita el teléfono. */
-    static String celularPeruano(String telefono) { return DatosTrabajador.telefono(telefono); }
+    /** Misma regla que Trabajadores (DatosTrabajador.telefonoObligatorio): celular peruano; se puede cambiar, pero no quitar. */
+    static String celularPeruano(String telefono) { return DatosTrabajador.telefonoObligatorio(telefono); }
 
     private CuentaClave verificarClave(String actor, String claveActual) {
         if (claveActual == null || claveActual.isBlank())

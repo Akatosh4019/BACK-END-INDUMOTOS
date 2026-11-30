@@ -1,6 +1,6 @@
 package pe.indumotos.ventas.application.service;
 
-import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -8,51 +8,48 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import pe.indumotos.inventario.domain.ChasisVista;
 import pe.indumotos.shared.domain.ReglaNegocioException;
 import pe.indumotos.trabajadores.domain.PoliticaSedes;
 import pe.indumotos.ventas.application.port.in.SolicitudesVentaUseCase;
-import pe.indumotos.ventas.application.port.in.VentasTiendaUseCase;
 import pe.indumotos.ventas.application.port.out.DisponibilidadMotosPort;
 import pe.indumotos.ventas.application.port.out.PermisosPort;
-import pe.indumotos.ventas.application.port.out.PreparacionPort;
 import pe.indumotos.ventas.application.port.out.SolicitudVentaRepository;
 import pe.indumotos.ventas.domain.Alcance;
 import pe.indumotos.ventas.domain.CabeceraSolicitud;
 import pe.indumotos.ventas.domain.CuentaVentas;
 import pe.indumotos.ventas.domain.EventoSolicitud;
 import pe.indumotos.ventas.domain.FlujoSolicitudVenta;
+import pe.indumotos.ventas.domain.FotoMoto;
 import pe.indumotos.ventas.domain.MotoVenta;
 import pe.indumotos.ventas.domain.OpcionMoto;
 import pe.indumotos.ventas.domain.Pagina;
 import pe.indumotos.ventas.domain.ReglasVenta;
+import pe.indumotos.ventas.domain.SedeBusqueda;
 import pe.indumotos.ventas.domain.SolicitudVenta;
 
 /**
- * Caso de uso de Solicitudes de venta: el vendedor pide una unidad concreta, Facturación la atiende y la vende,
- * y Almacén, Ensamblaje o Inventarios registran su preparación.
+ * Caso de uso de Buscar motos y Solicitudes de venta: el vendedor pide una unidad concreta y Facturación la abre,
+ * la atiende o la rechaza. La venta se confirma en el Registro de ventas y el armado con un pedido de ensamblaje.
  *
  * <p>Solo usa puertos: no conoce SQL ni HTTP. Las reglas de estados están en {@link FlujoSolicitudVenta}; el alcance
  * por sede, en {@link PoliticaSedes}. Una solicitud no reserva la moto.</p>
  *
- * <p>Qué ve cada uno: el vendedor, sus solicitudes; quien atiende, las de la tienda de su sede; quien prepara, las de
- * motos ubicadas en su sede; Administración e Inventarios, todas.</p>
+ * <p>Qué ve cada uno: el vendedor, sus solicitudes; Facturación, las de la tienda de su sede; Administración, todas.
+ * Las listas se arman con pocas consultas (sin una consulta por fila).</p>
  */
 @Service
 public class SolicitudesVentaService implements SolicitudesVentaUseCase {
+    static final String ATENDER = "VENTA_ATENDER";
+
     private final SolicitudVentaRepository solicitudes;
     private final DisponibilidadMotosPort disponibilidad;
     private final PermisosPort permisos;
-    private final PreparacionPort preparacion;
-    private final VentasTiendaUseCase ventas;
 
     public SolicitudesVentaService(SolicitudVentaRepository solicitudes, DisponibilidadMotosPort disponibilidad,
-                                   PermisosPort permisos, PreparacionPort preparacion, VentasTiendaUseCase ventas) {
+                                   PermisosPort permisos) {
         this.solicitudes = solicitudes;
         this.disponibilidad = disponibilidad;
         this.permisos = permisos;
-        this.preparacion = preparacion;
-        this.ventas = ventas;
     }
 
     // ------------------------------------------------------------------ Buscar motos
@@ -61,16 +58,28 @@ public class SolicitudesVentaService implements SolicitudesVentaUseCase {
     public List<OpcionMoto> opciones() { return solicitudes.opciones(); }
 
     @Override
-    public Pagina<MotoVenta> buscar(String marca, String modelo, String color, String chasis, int pagina, String actor) {
+    public List<SedeBusqueda> ubicaciones() { return solicitudes.ubicaciones(); }
+
+    @Override
+    public FotoMoto foto(long motoId) { return solicitudes.foto(motoId).orElse(null); }
+
+    @Override
+    public Pagina<MotoVenta> buscar(String marca, String modelo, String color, String chasis, Long ubicacionId,
+                                    int pagina, String actor) {
         ReglasVenta.pagina(pagina);
-        var filtro = ReglasVenta.filtroMotos(marca, modelo, color, chasis);
+        var filtro = ReglasVenta.filtroMotos(marca, modelo, color, chasis, ubicacionId);
+        var cuenta = cuenta(actor);
         long total = solicitudes.contarMotos(filtro);
         var ids = solicitudes.buscarMotos(filtro, ReglasVenta.TAMANO, (long) pagina * ReglasVenta.TAMANO);
-        return new Pagina<>(motos(ids, cuenta(actor)), pagina, total);
+        return new Pagina<>(motos(ids, cuenta), pagina, total);
     }
 
     @Override
-    public MotoVenta moto(long id, String actor) { return motos(List.of(id), cuenta(actor)).get(0); }
+    public MotoVenta moto(long id, String actor) {
+        var motos = motos(List.of(id), cuenta(actor));
+        if (motos.isEmpty()) throw ReglaNegocioException.noEncontrado("Moto no encontrada");
+        return motos.get(0);
+    }
 
     // ------------------------------------------------------------------ Solicitudes
 
@@ -87,25 +96,23 @@ public class SolicitudesVentaService implements SolicitudesVentaUseCase {
             ReglasVenta.texto(observacion, false));
         solicitudes.registrarEvento(id, FlujoSolicitudVenta.PENDIENTE,
             "Solicitud enviada a Facturación; no modifica la disponibilidad de la moto.", cuenta.id());
-        return detalle(id, actor);
+        return una(id, cuenta);
     }
 
     @Override
     public Pagina<SolicitudVenta> listar(String vista, String estado, int pagina, String actor) {
         ReglasVenta.pagina(pagina);
         var cuenta = cuenta(actor);
-        String filtroEstado = ReglasVenta.filtro(estado);
-        if (!filtroEstado.isEmpty() && !FlujoSolicitudVenta.ESTADOS.contains(filtroEstado))
-            throw ReglaNegocioException.invalido("Estado no válido.");
         Alcance alcance;
         if ("equipo".equals(vista)) {
-            boolean atiende = permisos.permitido(actor, "VENTA_ATENDER");
-            boolean prepara = permisos.permitido(actor, "PREPARACION_ACTUALIZAR");
-            if (!atiende && !prepara) throw ReglaNegocioException.prohibido("No tienes acceso a la bandeja del equipo.");
-            alcance = equipo(cuenta, atiende, prepara);
+            if (!permisos.permitido(actor, ATENDER)) throw ReglaNegocioException.prohibido("No tienes acceso a la bandeja del equipo.");
+            alcance = equipo(cuenta);
         } else {
             alcance = Alcance.propias(cuenta.id());
         }
+        String filtroEstado = ReglasVenta.filtro(estado);
+        if (!filtroEstado.isEmpty() && !FlujoSolicitudVenta.ESTADOS.contains(filtroEstado))
+            throw ReglaNegocioException.invalido("Estado no válido.");
         long total = solicitudes.contar(alcance, filtroEstado);
         var ids = solicitudes.listar(alcance, filtroEstado, ReglasVenta.TAMANO, (long) pagina * ReglasVenta.TAMANO);
         return new Pagina<>(completar(ids, cuenta), pagina, total);
@@ -115,13 +122,52 @@ public class SolicitudesVentaService implements SolicitudesVentaUseCase {
     public SolicitudVenta detalle(long id, String actor) {
         var cuenta = cuenta(actor);
         verificarAcceso(id, cuenta, actor);
-        return completar(List.of(id), cuenta).get(0);
+        return una(id, cuenta);
     }
 
     @Override
     public List<EventoSolicitud> historial(long id, String actor) {
         verificarAcceso(id, cuenta(actor), actor);
         return solicitudes.historial(id);
+    }
+
+    @Override
+    @Transactional
+    public SolicitudVenta marcarVista(long id, String actor) {
+        if (!permisos.permitido(actor, ATENDER))
+            throw ReglaNegocioException.prohibido("Solo el equipo de Facturación puede registrar la lectura.");
+        var solicitud = bloquear(id);
+        var cuenta = cuenta(actor);
+        exigirAlcance(id, cuenta);
+        if (solicitudes.marcarVista(id, cuenta.id())) {
+            if (FlujoSolicitudVenta.PENDIENTE.equals(solicitud.estado())) {
+                solicitudes.asignarResponsableSiFalta(id, cuenta.id());
+                cambiar(solicitud, FlujoSolicitudVenta.EN_ATENCION,
+                    "Solicitud abierta por Facturación; la lectura no confirma venta ni armado.", cuenta.id());
+            } else {
+                solicitudes.registrarEvento(id, FlujoSolicitudVenta.VISTA, "Solicitud abierta por Facturación.", cuenta.id());
+            }
+        }
+        return una(id, cuenta);
+    }
+
+    /** El vendedor corrige el armado o la observación mientras la solicitud sigue pendiente. */
+    @Override
+    @Transactional
+    public SolicitudVenta editar(long id, boolean requiereArmado, String observacion, String motivo,
+                                 OffsetDateTime version, String actor) {
+        var solicitud = bloquear(id);
+        var cuenta = cuenta(actor);
+        if (solicitud.solicitanteId() != cuenta.id()) throw ReglaNegocioException.prohibido("Solo puedes editar tus solicitudes.");
+        FlujoSolicitudVenta.exigirEditable(solicitud.estado());
+        var actual = solicitudes.filas(List.of(id)).get(id);
+        if (version == null || actual == null || !version.isEqual(actual.actualizadaEn()))
+            throw ReglaNegocioException.conflicto("La solicitud cambió. Ábrela nuevamente antes de editar.");
+        String nota = ReglasVenta.texto(observacion, false);
+        String razon = ReglasVenta.texto(motivo, true);
+        solicitudes.editar(id, requiereArmado, nota);
+        solicitudes.registrarEvento(id, FlujoSolicitudVenta.EDITADA, razon, cuenta.id());
+        return una(id, cuenta);
     }
 
     /** El vendedor cancela su solicitud (o pide cancelarla si ya está en atención). */
@@ -131,98 +177,80 @@ public class SolicitudesVentaService implements SolicitudesVentaUseCase {
         var solicitud = bloquear(id);
         var cuenta = cuenta(actor);
         if (solicitud.solicitanteId() != cuenta.id()) throw ReglaNegocioException.prohibido("Solo puedes cancelar tus solicitudes.");
-        cambiar(solicitud, FlujoSolicitudVenta.alCancelar(solicitud.estado()), ReglasVenta.texto(motivo, true), cuenta.id());
-        return detalle(id, actor);
+        String siguiente = FlujoSolicitudVenta.alCancelar(solicitud.estado());
+        cambiar(solicitud, siguiente, ReglasVenta.texto(motivo, true), cuenta.id());
+        return una(id, cuenta);
     }
 
     /** Facturación o Administración: atender, rechazar o resolver una cancelación pedida por el vendedor. */
     @Override
     @Transactional
     public SolicitudVenta atender(long id, String accion, String motivo, String actor) {
-        if (!permisos.permitido(actor, "VENTA_ATENDER")) throw ReglaNegocioException.prohibido("No puedes atender solicitudes.");
+        if (!permisos.permitido(actor, ATENDER)) throw ReglaNegocioException.prohibido("No puedes atender solicitudes.");
         var solicitud = bloquear(id);
         var cuenta = cuenta(actor);
-        exigirAlcance(id, equipo(cuenta, true, false));
-        String siguiente = FlujoSolicitudVenta.alAtender(accion, solicitud.estado());
         String nota = ReglasVenta.texto(motivo, true);
+        exigirAlcance(id, cuenta);
+        String siguiente = FlujoSolicitudVenta.alAtender(accion, solicitud.estado());
         solicitudes.asignarResponsable(id, cuenta.id());
         cambiar(solicitud, siguiente, nota, cuenta.id());
-        return detalle(id, actor);
-    }
-
-    /** Almacén, Ensamblaje o Inventarios registran la etapa de preparación de la unidad. */
-    @Override
-    @Transactional
-    public SolicitudVenta preparar(long id, String etapa, String motivo, String actor) {
-        if (!permisos.permitido(actor, "PREPARACION_ACTUALIZAR")) throw ReglaNegocioException.prohibido("No puedes registrar preparación.");
-        var solicitud = bloquear(id);
-        var cuenta = cuenta(actor);
-        exigirAlcance(id, equipo(cuenta, false, true));
-        FlujoSolicitudVenta.exigirEnAtencion(solicitud.estado());
-        FlujoSolicitudVenta.validarPreparacion(etapa);
-        String nota = ReglasVenta.texto(motivo, true);
-        preparacion.registrar(solicitud.motoId(), etapa, nota, cuenta.id());
-        solicitudes.registrarEvento(id, etapa, nota, cuenta.id());
-        solicitudes.marcarActualizada(id);
-        return detalle(id, actor);
-    }
-
-    /** Registra la venta (pago y comprobante externos). Las demás solicitudes activas de la moto se rechazan. */
-    @Override
-    @Transactional
-    public SolicitudVenta vender(long id, Long tiendaId, String referenciaPago, String comprobante, BigDecimal importe, String actor) {
-        if (!permisos.permitido(actor, "VENTAS_REGISTRAR")) throw ReglaNegocioException.prohibido("No puedes registrar ventas.");
-        var solicitud = bloquear(id);
-        exigirAlcance(id, equipo(cuenta(actor), true, false));
-        FlujoSolicitudVenta.exigirEnAtencion(solicitud.estado());
-        ventas.registrarDesdeSolicitud(actor, tiendaId, solicitud.motoId(), referenciaPago, comprobante, importe, id);
-        return detalle(id, actor);
+        return una(id, cuenta);
     }
 
     // ------------------------------------------------------------------ Armado de respuestas
 
-    /** Datos de varias motos con pocas consultas; la disponibilidad sigue la regla de Inventario. */
+    /** Datos de varias motos con dos consultas en total; la disponibilidad sigue la regla de Inventario. */
     private List<MotoVenta> motos(List<Long> ids, CuentaVentas cuenta) {
         if (ids.isEmpty()) return List.of();
+        var unidades = disponibilidad.consultarVarias(ids);
         var extras = solicitudes.extras(ids, cuenta.id());
-        return ids.stream().map(id -> {
-            var unidad = disponibilidad.consultar(id);
-            var extra = extras.getOrDefault(id, new SolicitudVentaRepository.ExtraMoto(null, 0, false));
-            return new MotoVenta(id, unidad.marca(), unidad.modelo(), unidad.color(), ChasisVista.de(unidad.chasis()),
-                unidad.ubicacion(), extra.preparacion() == null ? "SIN_CONFIRMAR" : extra.preparacion(), unidad.estado(),
-                unidad.motivo(), unidad.puedeOfrecerse(), extra.propia(), extra.activas(), unidad.actualizadoEn());
+        var sinDatos = new SolicitudVentaRepository.ExtraMoto(null, null, null, null, 0, false, false);
+        return ids.stream().filter(unidades::containsKey).map(id -> {
+            var unidad = unidades.get(id);
+            var extra = extras.getOrDefault(id, sinDatos);
+            return new MotoVenta(id, unidad.marca(), unidad.modelo(), unidad.color(), unidad.chasis(),
+                extra.numeroMotor(), extra.dua(), extra.itemDua(), unidad.ubicacion(),
+                extra.preparacion() == null ? "SIN_CONFIRMAR" : extra.preparacion(), unidad.estado(), unidad.motivo(),
+                unidad.puedeOfrecerse(), extra.propia(), extra.armadoPendiente(), unidad.actualizadoEn());
         }).toList();
     }
 
+    /** Solicitudes con su moto: tres consultas en total, sin importar cuántas filas. */
     private List<SolicitudVenta> completar(List<Long> ids, CuentaVentas cuenta) {
         if (ids.isEmpty()) return List.of();
         var filas = solicitudes.filas(ids);
-        var motoIds = new ArrayList<>(new LinkedHashSet<>(ids.stream().filter(filas::containsKey).map(i -> filas.get(i).motoId()).toList()));
+        var motoIds = new ArrayList<>(new LinkedHashSet<>(ids.stream().filter(filas::containsKey)
+            .map(i -> filas.get(i).motoId()).toList()));
         Map<Long, MotoVenta> motos = new HashMap<>();
         motos(motoIds, cuenta).forEach(m -> motos.put(m.id(), m));
         return ids.stream().filter(filas::containsKey).map(filas::get).map(f -> new SolicitudVenta(f.id(), f.motoId(),
             f.solicitante(), f.responsable(), f.tienda(), f.estado(), f.requiereArmado(), f.observacion(), f.creadaEn(),
-            f.actualizadaEn(), motos.get(f.motoId()))).toList();
+            f.actualizadaEn(), f.vistaPor(), f.vistaEn(), motos.get(f.motoId()))).toList();
+    }
+
+    private SolicitudVenta una(long id, CuentaVentas cuenta) {
+        var lista = completar(List.of(id), cuenta);
+        if (lista.isEmpty()) throw ReglaNegocioException.noEncontrado("Solicitud no encontrada.");
+        return lista.get(0);
     }
 
     // ------------------------------------------------------------------ Alcance por sede
 
-    private Alcance equipo(CuentaVentas cuenta, boolean atiende, boolean prepara) {
-        return Alcance.equipo(cuenta.id(), PoliticaSedes.alcanceGlobal(cuenta.rol()), atiende, prepara);
+    private Alcance equipo(CuentaVentas cuenta) {
+        return Alcance.equipo(cuenta.id(), PoliticaSedes.alcanceGlobal(cuenta.rol()), true, false);
     }
 
-    private void exigirAlcance(long id, Alcance alcance) {
-        if (!solicitudes.enAlcance(id, alcance)) throw ReglaNegocioException.prohibido("Esta solicitud es de otra tienda.");
+    private void exigirAlcance(long id, CuentaVentas cuenta) {
+        if (!solicitudes.enAlcance(id, equipo(cuenta)))
+            throw ReglaNegocioException.prohibido("Esta solicitud pertenece a otra cuenta o a otra tienda.");
     }
 
-    /** Ve la solicitud quien la creó o el equipo de su tienda o de la sede donde está la moto. */
+    /** Ve la solicitud quien la creó o Facturación de su tienda (Administración, todas). */
     private void verificarAcceso(long id, CuentaVentas cuenta, String actor) {
         long solicitante = solicitudes.solicitante(id)
             .orElseThrow(() -> ReglaNegocioException.noEncontrado("Solicitud no encontrada."));
         if (solicitante == cuenta.id()) return;
-        boolean atiende = permisos.permitido(actor, "VENTA_ATENDER");
-        boolean prepara = permisos.permitido(actor, "PREPARACION_ACTUALIZAR");
-        if ((atiende || prepara) && solicitudes.enAlcance(id, equipo(cuenta, atiende, prepara))) return;
+        if (permisos.permitido(actor, ATENDER) && solicitudes.enAlcance(id, equipo(cuenta))) return;
         throw ReglaNegocioException.prohibido("Esta solicitud pertenece a otra cuenta o a otra tienda.");
     }
 

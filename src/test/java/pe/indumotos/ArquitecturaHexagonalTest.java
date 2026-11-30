@@ -113,6 +113,23 @@ class ArquitecturaHexagonalTest {
     }
 
     @Test
+    void losAdaptadoresNoImplementanCasosDeUso() throws IOException {
+        // Un adaptador de salida que implementa un caso de uso mezcla reglas con SQL: va en application.service.
+        var mezclados = fuentes().stream()
+            .filter(f -> f.capa().startsWith("adapter"))
+            .filter(f -> Pattern.compile("implements [\\w, .]*UseCase\\b").matcher(f.texto()).find())
+            .map(Fuente::ruta).map(Path::toString).toList();
+        assertTrue(mezclados.isEmpty(), "Adaptadores que implementan un caso de uso:\n  " + String.join("\n  ", mezclados));
+    }
+
+    @Test
+    void losErroresHttpSoloSeDecidenEnLaEntrada() throws IOException {
+        // Las reglas lanzan ReglaNegocioException; traducirla a HTTP es tarea de adapter.in.
+        verificar("ResponseStatusException solo en adapter.in", f -> !f.capa().startsWith("adapter.in"),
+            i -> i.equals("org.springframework.web.server.ResponseStatusException"));
+    }
+
+    @Test
     void cadaArchivoVaEnUnaCapaConocida() throws IOException {
         var desconocidos = fuentes().stream()
             .filter(f -> !f.capa().matches("domain|application\\.(service|port\\.(in|out))|adapter\\.(in|out)(\\.\\w+)+"

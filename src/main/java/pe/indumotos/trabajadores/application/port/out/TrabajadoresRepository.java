@@ -7,6 +7,8 @@ import pe.indumotos.trabajadores.application.port.in.RegistroTrabajadoresUseCase
 
 /** Puerto de salida: cuentas de los trabajadores. */
 public interface TrabajadoresRepository {
+    boolean existeUsuario(String nombreUsuario);
+
     record RolActivo(String codigo, String nombre, String descripcion) {}
     record Filtro(String texto, String rol, String estado, long sede) {}
     record CuentaClave(String nombreUsuario, String rolCodigo, String nombreCompleto) {}

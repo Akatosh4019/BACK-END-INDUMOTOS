@@ -58,7 +58,7 @@ public class JdbcSolicitudRepository implements SolicitudRepository {
 
     @Override
     public Solicitud buscar(long id) {
-        return jdbc.query("SELECT s.id_solicitud,u.nombre_usuario,s.id_destino,d.nombre AS destino_nombre,s.creada_en,s.observacion,e.estado " +
+        return jdbc.query("SELECT s.id_solicitud,u.nombre_usuario,s.id_destino,d.nombre AS destino_nombre,s.creada_en,s.observacion,e.estado,s.enviada_almacen_en " +
             "FROM solicitud_ensamblaje s JOIN usuario u ON u.id_usuario=s.id_solicitante " +
             "JOIN ubicacion d ON d.id_ubicacion=s.id_destino " +
             "JOIN solicitud_ensamblaje_estado_actual e ON e.id_solicitud=s.id_solicitud " +
@@ -67,7 +67,7 @@ public class JdbcSolicitudRepository implements SolicitudRepository {
 
     @Override
     public List<Solicitud> listar(int limite, int desplazamiento) {
-        return jdbc.query("SELECT s.id_solicitud,u.nombre_usuario,s.id_destino,d.nombre AS destino_nombre,s.creada_en,s.observacion,e.estado " +
+        return jdbc.query("SELECT s.id_solicitud,u.nombre_usuario,s.id_destino,d.nombre AS destino_nombre,s.creada_en,s.observacion,e.estado,s.enviada_almacen_en " +
             "FROM solicitud_ensamblaje s JOIN usuario u ON u.id_usuario=s.id_solicitante " +
             "JOIN ubicacion d ON d.id_ubicacion=s.id_destino " +
             "JOIN solicitud_ensamblaje_estado_actual e ON e.id_solicitud=s.id_solicitud " +
@@ -96,7 +96,7 @@ public class JdbcSolicitudRepository implements SolicitudRepository {
         todos[filtro.length] = limite;
         todos[filtro.length + 1] = desplazamiento;
         return jdbc.query("SELECT s.id_solicitud,u.nombre_usuario,s.id_destino,d.nombre AS destino_nombre," +
-            "s.creada_en,s.observacion,e.estado " + BASE + FILTRO +
+            "s.creada_en,s.observacion,e.estado,s.enviada_almacen_en " + BASE + FILTRO +
             " ORDER BY s.id_solicitud DESC LIMIT ? OFFSET ?", (rs,n) -> mapear(rs), todos);
     }
 
@@ -168,6 +168,7 @@ public class JdbcSolicitudRepository implements SolicitudRepository {
             "FROM solicitud_ensamblaje_detalle WHERE id_solicitud=? ORDER BY id_detalle",
             (r,n) -> new Linea(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),r.getInt(5)), id);
         return new Solicitud(id, rs.getString("nombre_usuario"),rs.getLong("id_destino"),rs.getString("destino_nombre"),
-            rs.getObject("creada_en", OffsetDateTime.class), rs.getString("observacion"),rs.getString("estado"),lineas);
+            rs.getObject("creada_en", OffsetDateTime.class), rs.getString("observacion"),rs.getString("estado"),lineas,
+            rs.getObject("enviada_almacen_en", OffsetDateTime.class));
     }
 }

@@ -28,6 +28,13 @@ public class JdbcTrabajadoresRepository implements TrabajadoresRepository {
     private final JdbcTemplate jdbc;
 
     public JdbcTrabajadoresRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    @Override
+    public boolean existeUsuario(String nombreUsuario) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM usuario WHERE lower(nombre_usuario) = ?)",
+            Boolean.class, nombreUsuario));
+    }
+
 
     private static Object[] parametros(Filtro f, Object... extra) {
         Object[] base = {f.texto(), f.texto(), f.texto(), f.texto(), f.texto(), f.rol(), f.rol(), f.estado(), f.estado(),

@@ -1,5 +1,8 @@
 package pe.indumotos.ventas.adapter.out.modulos;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 import pe.indumotos.inventario.application.port.in.DisponibilidadUseCase;
 import pe.indumotos.ventas.application.port.out.DisponibilidadMotosPort;
@@ -13,9 +16,11 @@ public class DisponibilidadInventarioAdapter implements DisponibilidadMotosPort 
     public DisponibilidadInventarioAdapter(DisponibilidadUseCase disponibilidad) { this.disponibilidad = disponibilidad; }
 
     @Override
-    public DisponibilidadUnidad consultar(long motoId) {
-        var u = disponibilidad.consultar(motoId);
-        return new DisponibilidadUnidad(u.id(), u.chasis(), u.marca(), u.modelo(), u.color(), u.ubicacion(), u.estado(),
-            u.motivo(), u.puedeOfrecerse(), u.actualizadoEn());
+    public Map<Long, DisponibilidadUnidad> consultarVarias(List<Long> motoIds) {
+        Map<Long, DisponibilidadUnidad> unidades = new LinkedHashMap<>();
+        for (var u : disponibilidad.consultarVarias(motoIds))
+            unidades.put(u.id(), new DisponibilidadUnidad(u.id(), u.chasis(), u.marca(), u.modelo(), u.color(),
+                u.ubicacion(), u.estado(), u.motivo(), u.puedeOfrecerse(), u.actualizadoEn()));
+        return unidades;
     }
 }

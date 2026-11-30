@@ -14,7 +14,7 @@ public interface GestionarSolicitudesUseCase {
     record NuevaLinea(String marca, String modelo, String color, int cantidad) {}
 
     record Solicitud(long id, String solicitante, long destinoId, String destinoNombre, OffsetDateTime creadaEn,
-        String observacion, String estado, List<Linea> lineas) {}
+        String observacion, String estado, List<Linea> lineas, OffsetDateTime enviadaAlmacenEn) {}
 
     record Linea(long id, String marca, String modelo, String color, int cantidad) {}
 

@@ -26,10 +26,11 @@ public interface ReportesUseCase {
     record Modelo(String marca, String modelo, long cantidad, BigDecimal importe) {}
     record Tienda(String tienda, long cantidad, BigDecimal importe) {}
     record Punto(LocalDate fecha, long cantidad) {}
-    record Stock(String marca, String modelo, long total, long enAlmacen, long enTienda, long enCamino) {}
+    record Stock(String marca, String modelo, long total, long enAlmacen, long enTienda, long enCamino, long otrasSedes) {}
+    record Sede(String sede, String tipo, long enSede, long llegando) {}
     record ReporteVentas(String periodo, LocalDate desde, LocalDate hasta, long unidadesVendidas,
         BigDecimal importeTotal, List<Modelo> masVendidos, List<Modelo> menosVendidos, List<Tienda> porTienda,
-        List<Punto> serie, List<Stock> stock) {}
+        List<Punto> serie, List<Stock> stock, List<Sede> porSede) {}
 
     /** @param periodo SEMANA, MES (por defecto) o ANIO. */
     ReporteVentas ventas(String periodo);

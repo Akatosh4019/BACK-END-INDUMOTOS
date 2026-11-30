@@ -53,6 +53,11 @@ public class UsuarioController {
     /** Contraseña temporal que Administración entrega al trabajador; deberá cambiarla al ingresar. */
     public record RestablecerClave(@NotBlank String clave) {} // largo y composición: PoliticaClave
 
+    @GetMapping("/disponibilidad")
+    public RegistroTrabajadoresUseCase.Disponibilidad disponibilidad(@RequestParam String nombreUsuario) {
+        return trabajadores.disponibilidad(nombreUsuario);
+    }
+
     @GetMapping("/roles")
     public List<RolAsignable> rolesAsignables() {
         return trabajadores.rolesAsignables();

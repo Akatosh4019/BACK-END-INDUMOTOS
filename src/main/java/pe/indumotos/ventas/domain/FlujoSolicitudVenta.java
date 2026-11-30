@@ -1,8 +1,6 @@
 package pe.indumotos.ventas.domain;
 
-import java.util.List;
 import java.util.Set;
-import pe.indumotos.inventario.domain.EtapaPreparacion;
 import pe.indumotos.shared.domain.ReglaNegocioException;
 
 /**
@@ -14,7 +12,8 @@ import pe.indumotos.shared.domain.ReglaNegocioException;
  *   │ RECHAZAR ▶ RECHAZADA               │ RECHAZAR ▶ RECHAZADA      ├ ACEPTAR_CANCELACION ▶ CANCELADA
  *                                                                    └ CONTINUAR ▶ EN_ATENCION
  * </pre>
- * Una solicitud no reserva la moto: al venderla, las demás solicitudes activas de esa unidad se rechazan.
+ * Una solicitud no reserva la moto: al venderla (Registro de ventas), las demás solicitudes activas de esa unidad se
+ * rechazan. La preparación de la moto se coordina con un pedido de ensamblaje ({@link FlujoPedidoArmado}).
  */
 public final class FlujoSolicitudVenta {
     public static final String PENDIENTE = "PENDIENTE";
@@ -27,9 +26,6 @@ public final class FlujoSolicitudVenta {
     public static final Set<String> ESTADOS = Set.of(PENDIENTE, EN_ATENCION, CANCELACION_SOLICITADA, CANCELADA, RECHAZADA, VENDIDA);
     /** Estados en los que la solicitud sigue abierta. */
     public static final Set<String> ACTIVOS = Set.of(PENDIENTE, EN_ATENCION, CANCELACION_SOLICITADA);
-    /** Etapas de preparación de la unidad, en orden. */
-    /** Etapas de preparación: las define {@link EtapaPreparacion} (dato de la moto, no de la solicitud). */
-    public static final List<String> PREPARACION = EtapaPreparacion.ETAPAS;
     /** Acciones del equipo que atiende (Facturación o Administración). */
     public static final Set<String> ACCIONES = Set.of("ATENDER", "RECHAZAR", "ACEPTAR_CANCELACION", "CONTINUAR");
 
@@ -57,13 +53,20 @@ public final class FlujoSolicitudVenta {
         };
     }
 
-    /** La preparación y la venta solo se registran con la solicitud en atención (sin cancelación pendiente). */
-    public static void exigirEnAtencion(String estado) {
-        if (!EN_ATENCION.equals(estado)) throw conflicto("La solicitud debe estar en atención, sin cancelación pendiente.");
+    /** Evento del historial cuando el vendedor corrige su solicitud. */
+    public static final String EDITADA = "EDITADA";
+    /** Evento del historial cuando Facturación abre una solicitud que ya estaba en atención. */
+    public static final String VISTA = "VISTA";
+
+    /** El vendedor solo corrige su solicitud mientras Facturación no la abrió. */
+    public static void exigirEditable(String estado) {
+        if (!PENDIENTE.equals(estado))
+            throw conflicto("Solo puedes editar una solicitud pendiente; Facturación ya pudo comenzar su atención.");
     }
 
-    public static void validarPreparacion(String etapa) {
-        EtapaPreparacion.validar(etapa);
+    /** La venta solo se registra con la solicitud en atención (sin cancelación pendiente). */
+    public static void exigirEnAtencion(String estado) {
+        if (!EN_ATENCION.equals(estado)) throw conflicto("La solicitud debe estar en atención, sin cancelación pendiente.");
     }
 
     private static String exigir(String estado, Set<String> permitidos, String mensaje, String siguiente) {

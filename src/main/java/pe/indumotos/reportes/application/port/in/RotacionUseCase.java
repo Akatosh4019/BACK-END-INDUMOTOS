@@ -16,7 +16,7 @@ public interface RotacionUseCase {
         List<String> tiendasSinStock) {}
 
     record ModeloRotacion(String marca, String modelo, Rotacion rotacion, long vendidas, BigDecimal ventaMensual,
-        long enAlmacen, long enTienda, long enCamino, long stock, long minimoSugerido, long faltante,
+        long enAlmacen, long enTienda, long enCamino, long otrasSedes, long stock, long minimoSugerido, long faltante,
         boolean sinStockEnTienda, List<String> tiendasSinStock) {}
 
     record Resumen(long alta, long media, long baja, long sinVentas, long alertasTienda, long conFaltante) {}

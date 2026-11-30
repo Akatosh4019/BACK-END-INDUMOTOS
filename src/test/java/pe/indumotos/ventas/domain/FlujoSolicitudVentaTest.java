@@ -29,11 +29,11 @@ class FlujoSolicitudVentaTest {
     }
 
     @Test
-    void preparacionYVentaSoloEnAtencion() {
+    void ventaSoloEnAtencionYEdicionSoloPendiente() {
         FlujoSolicitudVenta.exigirEnAtencion("EN_ATENCION");
         assertThrows(ReglaNegocioException.class, () -> FlujoSolicitudVenta.exigirEnAtencion("CANCELACION_SOLICITADA"));
-        FlujoSolicitudVenta.validarPreparacion("ARMADA");
-        assertThrows(ReglaNegocioException.class, () -> FlujoSolicitudVenta.validarPreparacion("LISTA"));
+        FlujoSolicitudVenta.exigirEditable("PENDIENTE");
+        assertThrows(ReglaNegocioException.class, () -> FlujoSolicitudVenta.exigirEditable("EN_ATENCION"));
         assertTrue(FlujoSolicitudVenta.activo("PENDIENTE"));
         assertFalse(FlujoSolicitudVenta.activo("RECHAZADA"));
     }

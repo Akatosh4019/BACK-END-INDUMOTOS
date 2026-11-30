@@ -14,6 +14,9 @@ public interface DisponibilidadRepository {
 
     Optional<Hechos> hechos(long id);
 
+    /** Hechos de varias motos en una sola consulta (sin orden garantizado). */
+    List<Hechos> hechosVarios(List<Long> ids);
+
     List<Evento> historial(long id);
 
     boolean bloquearMoto(long id);

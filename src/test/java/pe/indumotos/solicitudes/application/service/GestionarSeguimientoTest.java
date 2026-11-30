@@ -14,6 +14,19 @@ class GestionarSeguimientoTest {
     private final SeguimientoRepository repo=mock(SeguimientoRepository.class);
     private final PreparacionMotos preparacion=mock(PreparacionMotos.class);
     private final GestionarSeguimiento servicio=new GestionarSeguimiento(repo,preparacion);
+    { when(repo.enviadaAlmacen(5)).thenReturn(true); } // por defecto Facturación ya envió la reposición
+
+    @Test
+    void almacenNoPreparaSinEnvioDeFacturacion() {
+        when(repo.bloquearSolicitud(5)).thenReturn(true);
+        when(repo.estado(5)).thenReturn(new GestionarSeguimientoUseCase.Evento(1,"PENDIENTE","comercial",null,null));
+        when(repo.enviadaAlmacen(5)).thenReturn(false);
+        var error=assertThrows(ReglaNegocioException.class,
+            () -> servicio.avanzar(5,"EN_PREPARACION",null,"moises"));
+        assertEquals(Motivo.CONFLICTO,error.motivo());
+        assertEquals("Facturación debe enviar primero la reposición a Almacén",error.getMessage());
+        verify(repo,never()).agregar(anyLong(),any(),any(),any());
+    }
 
     @Test
     void noActualizaSolicitudInexistente() {

@@ -40,6 +40,9 @@ public class GestionarSeguimiento implements GestionarSeguimientoUseCase {
         };
         if (estado == null || !permitidos.contains(estado))
             throw ReglaNegocioException.conflicto("Transición de solicitud no permitida");
+        // Flujo de la empresa: Facturación revisa la reposición y la envía; recién entonces Almacén prepara.
+        if (("EN_PREPARACION".equals(estado) || "ATENDIDA".equals(estado)) && !repository.enviadaAlmacen(id))
+            throw ReglaNegocioException.conflicto("Facturación debe enviar primero la reposición a Almacén");
         if ("RECHAZADA".equals(estado) && (motivo == null || motivo.isBlank()))
             throw ReglaNegocioException.invalido("El motivo de rechazo es obligatorio");
         if (motivo != null && motivo.length() > 1000)

@@ -125,7 +125,8 @@ public class JdbcVentaRepository implements VentaRepository {
     @Override
     public boolean disponibleEn(long motoId, long tiendaId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM motocicleta_ubicacion_actual a " +
-            "WHERE a.id_motocicleta=? AND a.id_ubicacion=? AND " + OFRECIBLE.formatted("a.id_motocicleta") + ")",
+            "JOIN ubicacion origen ON origen.id_ubicacion=a.id_ubicacion " +
+            "WHERE a.id_motocicleta=? AND origen.activo AND (a.id_ubicacion=? OR origen.tipo='ALMACEN') AND " + OFRECIBLE.formatted("a.id_motocicleta") + ")",
             Boolean.class, motoId, tiendaId));
     }
 

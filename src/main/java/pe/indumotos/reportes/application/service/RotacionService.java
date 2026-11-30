@@ -136,7 +136,7 @@ public class RotacionService implements RotacionUseCase {
             long faltante = Math.max(0, minimo - f.total());
             List<String> sinStock = r == Rotacion.ALTA && f.tiendasSinStock() != null ? f.tiendasSinStock() : List.of();
             salida.add(new ModeloRotacion(f.marca(), f.modelo(), r, f.vendidas(), mensual, f.enAlmacen(), f.enTienda(),
-                f.enCamino(), f.total(), minimo, faltante, !sinStock.isEmpty(), sinStock));
+                f.enCamino(), Math.max(0, f.total() - f.enAlmacen() - f.enTienda() - f.enCamino()), f.total(), minimo, faltante, !sinStock.isEmpty(), sinStock));
         }
         salida.sort(Comparator.comparing(ModeloRotacion::rotacion)
             .thenComparing(ModeloRotacion::vendidas, Comparator.reverseOrder())

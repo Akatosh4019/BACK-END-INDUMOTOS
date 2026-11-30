@@ -19,40 +19,27 @@ import org.springframework.web.server.ResponseStatusException;
 import pe.indumotos.application.seguridad.RecuperacionAcceso;
 
 /**
- * Recuperación de acceso.
- * Públicas (sin sesión): /api/v1/auth/recuperacion/disponible, /solicitar y /confirmar.
+ * Recuperación de acceso con aprobación de Administración (sin correo).
+ * Pública (sin sesión): /api/v1/auth/recuperacion/solicitar.
  * Administración (USUARIOS_CREAR): /api/v1/solicitudes-acceso para ver, aprobar o rechazar.
  */
 @RestController
 public class RecuperacionController {
     /** Mismo mensaje exista o no la cuenta, para no revelar quién está registrado. */
-    static final String MENSAJE_SOLICITUD = "Si los datos son correctos, ya está en camino: si eres administrador con correo "
-        + "registrado, te enviamos un código; si eres trabajador, tu solicitud llegó a Administración.";
+    static final String MENSAJE_SOLICITUD = "Si tu usuario y tu documento son correctos, tu solicitud llegó a Administración. "
+        + "Cuando la aprueben, te entregarán una contraseña temporal en persona.";
 
     public record Solicitud(@NotBlank @Size(max = 160) String usuario, @Size(max = 20) String documento) {}
-    public record Confirmacion(@NotBlank @Size(max = 160) String usuario, @NotBlank @Size(max = 12) String codigo,
-                               @NotBlank @Size(max = 100) String claveNueva) {}
     public record Rechazo(@Size(max = 300) String motivo) {}
 
     private final RecuperacionAcceso recuperacion;
 
     public RecuperacionController(RecuperacionAcceso recuperacion) { this.recuperacion = recuperacion; }
 
-    @GetMapping("/api/v1/auth/recuperacion/disponible")
-    public Map<String, Boolean> disponible() {
-        return Map.of("correo", recuperacion.correoDisponible());
-    }
-
     @PostMapping("/api/v1/auth/recuperacion/solicitar")
     public ResponseEntity<Map<String, String>> solicitar(@Valid @RequestBody Solicitud s, HttpServletRequest http) {
         recuperacion.solicitar(s.usuario(), s.documento(), AuthController.ipCliente(http));
         return ResponseEntity.accepted().body(Map.of("mensaje", MENSAJE_SOLICITUD));
-    }
-
-    @PostMapping("/api/v1/auth/recuperacion/confirmar")
-    public ResponseEntity<Void> confirmar(@Valid @RequestBody Confirmacion c) {
-        recuperacion.confirmar(c.usuario(), c.codigo(), c.claveNueva());
-        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/api/v1/solicitudes-acceso")

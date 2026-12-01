@@ -190,4 +190,54 @@ class ComercialPostgresTest {
         var error=assertThrows(RuntimeException.class,operacion);
         assertTrue(error instanceof ReglaNegocioException,error.toString());
     }
+    @Test void coordinadorEditaYAnulaSoloPedidosEnEspera(){caso(id->{
+        var p=ensamblaje.crear(new EnsamblajeUseCase.Entrada(id,"MOISES","Primera indicación",null),"cristian");
+        ensamblaje.ver(p.id(),"moises");
+        rechaza(()->ensamblaje.editar(p.id(),new EnsamblajeUseCase.Edicion("JAIR","Nueva","Corregir",p.estado(),p.actualizadoEn()),"sixto"));
+        rechaza(()->ensamblaje.editar(p.id(),new EnsamblajeUseCase.Edicion("JAIR","Nueva","",p.estado(),p.actualizadoEn()),"cristian"));
+        var editado=ensamblaje.editar(p.id(),new EnsamblajeUseCase.Edicion("JAIR","Nueva indicación","Reasignar",p.estado(),p.actualizadoEn()),"cristian");
+        assertEquals("JAIR",editado.mecanico());assertNull(editado.vistoEn());assertEquals("Nueva indicación",editado.observacion());
+        assertEquals(0,ensamblaje.listar("moises").size());assertEquals(1,ensamblaje.listar("jair").size());
+        rechaza(()->ensamblaje.anular(p.id(),new EnsamblajeUseCase.Anulacion("No requiere",p.estado(),p.actualizadoEn()),"cristian"));
+        var anulado=ensamblaje.anular(p.id(),new EnsamblajeUseCase.Anulacion("No requiere",editado.estado(),editado.actualizadoEn()),"cristian");
+        assertEquals("CANCELADO",anulado.estado());assertEquals("EN_CAJA",servicio.moto(id,"sixto").preparacion());assertFalse(servicio.moto(id,"sixto").armadoPendiente());
+        assertEquals(java.util.List.of("PENDIENTE","EDITADO","CANCELADO"),ensamblaje.historial(p.id(),"cristian").stream().map(e->e.estado()).toList());
+        rechaza(()->ensamblaje.avanzar(p.id(),new EnsamblajeUseCase.Cambio("EN_PROCESO",anulado.estado(),anulado.actualizadoEn(),false,""),"jair"));
+        assertNotNull(ensamblaje.crear(new EnsamblajeUseCase.Entrada(id,"MOISES","Nuevo pedido",null),"cristian"));
+    });}
+    @Test void noPermiteAnularOReasignarUnArmadoIniciado(){caso(id->{
+        var p=ensamblaje.crear(new EnsamblajeUseCase.Entrada(id,"MOISES","",null),"cristian");
+        ensamblaje.avanzar(p.id(),new EnsamblajeUseCase.Cambio("EN_PROCESO",p.estado(),p.actualizadoEn(),false,""),"moises");
+        var actual=ensamblaje.ver(p.id(),"cristian");
+        rechaza(()->ensamblaje.anular(p.id(),new EnsamblajeUseCase.Anulacion("Cancelar",actual.estado(),actual.actualizadoEn()),"cristian"));
+        rechaza(()->ensamblaje.editar(p.id(),new EnsamblajeUseCase.Edicion("JAIR","","Reasignar",actual.estado(),actual.actualizadoEn()),"cristian"));
+        assertEquals("EN_ENSAMBLAJE",servicio.moto(id,"sixto").preparacion());
+    });}
+
+    private long otraMoto(long base){
+        long nueva=jdbc.queryForObject("INSERT INTO motocicleta(id_llegada,marca,modelo,color,chasis_completo,numero_motor,dua,item_dua,id_creador) SELECT id_llegada,'RONCO','PANTERA 200S','NEGRO AMARILLO','REALCAMBIO0006583','MOTOR2','DUA','2',id_creador FROM motocicleta WHERE id_motocicleta=? RETURNING id_motocicleta",Long.class,base);
+        jdbc.update("INSERT INTO movimiento_motocicleta(id_motocicleta,tipo,id_destino,id_registrador,ocurrido_en) SELECT ?,'UBICACION',?,id_creador,CURRENT_TIMESTAMP FROM motocicleta WHERE id_motocicleta=?",nueva,tienda(),base);
+        return nueva;
+    }
+    @Test void cambiarMotoConservaPedidoLiberaLaAnteriorYRegistraHistorial(){caso(id->{
+        long nueva=otraMoto(id);
+        var p=ensamblaje.crear(new EnsamblajeUseCase.Entrada(id,"MOISES","Conservar nota",null),"cristian");
+        ensamblaje.ver(p.id(),"moises");
+        var editado=ensamblaje.editar(p.id(),new EnsamblajeUseCase.Edicion("MOISES","Conservar nota","Corregir unidad",p.estado(),p.actualizadoEn(),nueva),"cristian");
+        assertEquals(p.id(),editado.id());assertEquals(nueva,editado.motocicletaId());assertEquals("REALCAMBIO0006583",editado.chasis());assertNull(editado.vistoEn());
+        assertFalse(servicio.moto(id,"cristian").armadoPendiente());assertEquals("EN_CAJA",servicio.moto(id,"cristian").preparacion());assertTrue(servicio.moto(nueva,"cristian").armadoPendiente());
+        assertTrue(ensamblaje.historial(p.id(),"cristian").stream().anyMatch(e->e.estado().equals("MOTO_CAMBIADA")&&e.motivo().contains(p.chasis())&&e.motivo().contains(editado.chasis())));
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM bitacora_cambio WHERE entidad='pedido_armado' AND entidad_id=? AND datos_antes->>'chasis'=? AND datos_despues->>'chasis'=?",Integer.class,p.id(),p.chasis(),editado.chasis()));
+        rechaza(()->ensamblaje.editar(p.id(),new EnsamblajeUseCase.Edicion("MOISES","","Versión antigua",p.estado(),p.actualizadoEn(),id),"cristian"));
+    });}
+    @Test void rechazaCambioAUnidadConPedidoActivoOYaArmada(){caso(id->{
+        long nueva=otraMoto(id);
+        var original=ensamblaje.crear(new EnsamblajeUseCase.Entrada(id,"MOISES","",null),"cristian");
+        var ocupado=ensamblaje.crear(new EnsamblajeUseCase.Entrada(nueva,"JAIR","",null),"cristian");
+        rechaza(()->ensamblaje.editar(original.id(),new EnsamblajeUseCase.Edicion("MOISES","","Unidad ocupada",original.estado(),original.actualizadoEn(),nueva),"cristian"));
+        ensamblaje.avanzar(ocupado.id(),new EnsamblajeUseCase.Cambio("TERMINADO",ocupado.estado(),ocupado.actualizadoEn(),true,""),"jair");
+        rechaza(()->ensamblaje.editar(original.id(),new EnsamblajeUseCase.Edicion("MOISES","","Unidad armada",original.estado(),original.actualizadoEn(),nueva),"cristian"));
+        assertEquals(id,ensamblaje.ver(original.id(),"cristian").motocicletaId());assertEquals("ARMADA",servicio.moto(nueva,"cristian").preparacion());
+    });}
+
 }

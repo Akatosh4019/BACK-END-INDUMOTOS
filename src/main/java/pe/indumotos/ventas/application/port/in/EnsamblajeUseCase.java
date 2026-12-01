@@ -19,6 +19,13 @@ public interface EnsamblajeUseCase {
     record Cambio(String estado, String estadoEsperado, OffsetDateTime actualizadoEn, boolean confirmarTerminada,
         String motivo) {}
 
+    record Edicion(String mecanico, String observacion, String motivo, String estadoEsperado, OffsetDateTime actualizadoEn, Long motocicletaId) {
+        public Edicion(String mecanico,String observacion,String motivo,String estadoEsperado,OffsetDateTime actualizadoEn){this(mecanico,observacion,motivo,estadoEsperado,actualizadoEn,null);}
+    }
+    record Anulacion(String motivo, String estadoEsperado, OffsetDateTime actualizadoEn) {}
+    Pedido editar(long id, Edicion cambio, String actor);
+    Pedido anular(long id, Anulacion cambio, String actor);
+
     record Evento(String estado, String actor, String motivo, OffsetDateTime fecha) {}
 
     record Envio(long id, OffsetDateTime enviadaEn, String coordinador) {}

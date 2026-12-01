@@ -132,6 +132,24 @@ public class JdbcPedidoArmadoRepository implements PedidoArmadoRepository {
     }
 
     @Override
+    public void editar(long id, long motoId, String mecanico, long destinatarioId, String observacion) {
+        jdbc.update("UPDATE pedido_armado SET mecanico_nombre=?, id_mecanico=NULL, observacion=?, "
+            + "visto_por=CASE WHEN id_destinatario IS DISTINCT FROM ? OR id_motocicleta<>? THEN NULL ELSE visto_por END, "
+            + "visto_en=CASE WHEN id_destinatario IS DISTINCT FROM ? OR id_motocicleta<>? THEN NULL ELSE visto_en END, "
+            + "id_destinatario=?, id_motocicleta=?, actualizado_en=clock_timestamp() WHERE id_pedido=?",
+            mecanico,observacion,destinatarioId,motoId,destinatarioId,motoId,destinatarioId,motoId,id);
+    }
+
+    @Override
+    public void auditarEdicion(Pedido anterior,Pedido nuevo,String motivo,String actor){
+        jdbc.update("INSERT INTO bitacora_cambio(entidad,entidad_id,accion,datos_antes,datos_despues,actor) "
+            + "VALUES('pedido_armado',?,'UPDATE',jsonb_build_object('motoId',?::bigint,'chasis',?::text,'mecanico',?::text,'indicaciones',?::text),"
+            + "jsonb_build_object('motoId',?::bigint,'chasis',?::text,'mecanico',?::text,'indicaciones',?::text,'motivo',?::text),?)",
+            anterior.id(),anterior.motocicletaId(),anterior.chasis(),anterior.mecanico(),anterior.observacion(),
+            nuevo.motocicletaId(),nuevo.chasis(),nuevo.mecanico(),nuevo.observacion(),motivo,actor);
+    }
+
+    @Override
     public void registrarEvento(long id, String estado, String motivo, long actorId) {
         jdbc.update("INSERT INTO pedido_armado_evento(id_pedido, estado, id_actor, motivo) VALUES (?,?,?,?)",
             id, estado, actorId, motivo == null ? "" : motivo);

@@ -54,6 +54,8 @@ public interface PedidoArmadoRepository {
     long crear(long motoId, long solicitanteId, String mecanico, String observacion, Long reposicionId, long destinatarioId);
 
     void cambiarEstado(long id, String estado);
+    void editar(long id, long motoId, String mecanico, long destinatarioId, String observacion);
+    void auditarEdicion(Pedido anterior, Pedido nuevo, String motivo, String actor);
 
     void registrarEvento(long id, String estado, String motivo, long actorId);
 

@@ -99,6 +99,7 @@ public class EnsamblajeService implements EnsamblajeUseCase {
         long moto = pedidos.motoDelPedido(id).orElseThrow(() -> ReglaNegocioException.noEncontrado("Pedido no encontrado."));
         pedidos.bloquearMoto(moto);
         var actual = pedidos.bloquear(id);
+        exigirAcceso(id, actor, true); // Revalidar destinatario después de esperar el bloqueo.
         if (!actual.version().toInstant().equals(cambio.actualizadoEn().toInstant())
             || !actual.estado().equals(cambio.estadoEsperado()))
             throw ReglaNegocioException.conflicto("El pedido cambió. Revisa su estado actual antes de confirmar otra vez.");
@@ -114,6 +115,77 @@ public class EnsamblajeService implements EnsamblajeUseCase {
         preparacion.registrar(moto, FlujoPedidoArmado.etapaPreparacion(cambio.estado()),
             "Pedido #" + id + ": " + (motivo.isBlank() ? cambio.estado() : motivo), cuenta);
         pedidos.registrarEvento(id, cambio.estado(), motivo, cuenta);
+    }
+
+    private PedidoArmadoRepository.Bloqueado bloquearEditable(long id, String esperado, java.time.OffsetDateTime version, String actor) {
+        exigirCoordinador(actor);
+        exigirAcceso(id, actor, false);
+        if(version==null||esperado==null)throw ReglaNegocioException.invalido("Actualiza el pedido antes de guardar.");
+        long moto=pedidos.motoDelPedido(id).orElseThrow(()->ReglaNegocioException.noEncontrado("Pedido no encontrado."));
+        pedidos.bloquearMoto(moto);
+        var actual=pedidos.bloquear(id);
+        if(!actual.version().toInstant().equals(version.toInstant())||!actual.estado().equals(esperado))
+            throw ReglaNegocioException.conflicto("El pedido cambió. Actualiza la lista antes de continuar.");
+        if(!Set.of("PENDIENTE","EN_ESPERA").contains(actual.estado()))
+            throw ReglaNegocioException.conflicto("Solo puedes editar o anular pedidos en espera. El trabajo iniciado o terminado debe coordinarse con el mecánico.");
+        return actual;
+    }
+
+    @Override
+    @Transactional
+    public Pedido editar(long id, Edicion cambio, String actor) {
+        if(cambio==null)throw ReglaNegocioException.invalido("Completa los datos del pedido.");
+        exigirCoordinador(actor);exigirAcceso(id,actor,false);
+        long original=pedidos.motoDelPedido(id).orElseThrow(()->ReglaNegocioException.noEncontrado("Pedido no encontrado."));
+        long nueva=cambio.motocicletaId()==null?original:cambio.motocicletaId();
+        if(nueva<=0)throw ReglaNegocioException.invalido("Selecciona una motocicleta registrada.");
+        // Bloquear ambas unidades por id evita interbloqueos si dos pedidos intercambian motos.
+        for(long unidad:java.util.stream.LongStream.of(original,nueva).distinct().sorted().toArray())
+            if(!pedidos.bloquearMoto(unidad))throw ReglaNegocioException.noEncontrado("Moto no encontrada.");
+        var actual=bloquearEditable(id,cambio.estadoEsperado(),cambio.actualizadoEn(),actor);
+        if(actual.motoId()!=original)throw ReglaNegocioException.conflicto("La moto del pedido cambió. Actualiza la lista.");
+        String motivo=FlujoPedidoArmado.texto(cambio.motivo(),"El motivo");
+        if(motivo.isBlank())throw ReglaNegocioException.invalido("Indica el motivo de la edición.");
+        String mecanico=FlujoPedidoArmado.mecanico(cambio.mecanico());
+        long destinatario=pedidos.cuentaMecanico(mecanico).orElseThrow(()->ReglaNegocioException.invalido("Selecciona un mecánico de la lista."));
+        String nota=FlujoPedidoArmado.texto(cambio.observacion(),"La observación");
+        var previo=pedido(id);
+        if(original!=nueva){
+            var anterior=ventas.moto(original,actor);
+            if(!Set.of("EN_CAJA","EN_ESPERA").contains(anterior.preparacion())||pedidos.otroActivo(original,id))
+                throw ReglaNegocioException.conflicto("La preparación de la moto anterior cambió. Coordina la revisión con el mecánico.");
+            var elegida=ventas.moto(nueva,actor);
+            FlujoPedidoArmado.exigirPedible(elegida.preparacion(),elegida.disponibilidad(),elegida.armadoPendiente());
+            if(previo.reposicionId()!=null&&!pedidos.reposicionPide(previo.reposicionId(),elegida.marca(),elegida.modelo(),elegida.color()))
+                throw ReglaNegocioException.conflicto("La nueva moto debe corresponder a la reposición vinculada.");
+        }
+        if(original==nueva&&previo.mecanico().equals(mecanico)&&previo.observacion().equals(nota))return previo;
+        pedidos.editar(id,nueva,mecanico,destinatario,nota);
+        if(original!=nueva){
+            preparacion.registrar(original,"EN_CAJA","Unidad liberada al corregir el pedido #"+id,cuenta(actor));
+            if("EN_ESPERA".equals(actual.estado()))preparacion.registrar(nueva,"EN_ESPERA","Unidad corregida del pedido #"+id,cuenta(actor));
+            pedidos.registrarEvento(id,"MOTO_CAMBIADA","Moto anterior: "+previo.chasis()+". Nueva moto: "+ventas.moto(nueva,actor).chasis(),cuenta(actor));
+        }
+        pedidos.registrarEvento(id,"EDITADO",motivo,cuenta(actor));
+        var resultado=pedido(id);
+        pedidos.auditarEdicion(previo,resultado,motivo,actor);
+        return resultado;
+    }
+
+    @Override
+    @Transactional
+    public Pedido anular(long id, Anulacion cambio, String actor) {
+        if(cambio==null)throw ReglaNegocioException.invalido("Indica el motivo de la anulación.");
+        var actual=bloquearEditable(id,cambio.estadoEsperado(),cambio.actualizadoEn(),actor);
+        String motivo=FlujoPedidoArmado.texto(cambio.motivo(),"El motivo");
+        if(motivo.isBlank())throw ReglaNegocioException.invalido("Indica el motivo de la anulación.");
+        var moto=ventas.moto(actual.motoId(),actor);
+        if(!Set.of("EN_CAJA","EN_ESPERA").contains(moto.preparacion())||pedidos.otroActivo(actual.motoId(),id))
+            throw ReglaNegocioException.conflicto("La preparación de la moto cambió. Coordina la revisión con el mecánico.");
+        pedidos.cambiarEstado(id,"CANCELADO");
+        preparacion.registrar(actual.motoId(),"EN_CAJA","Anulación del pedido #"+id+": "+motivo,cuenta(actor));
+        pedidos.registrarEvento(id,"CANCELADO",motivo,cuenta(actor));
+        return pedido(id);
     }
 
     /** Facturación y Almacén ven todas las reposiciones; Comercial, las suyas; los mecánicos, ninguna. */

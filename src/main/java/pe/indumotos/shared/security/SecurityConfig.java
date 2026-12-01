@@ -74,6 +74,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/ensamblaje/reposiciones/*/enviar").access(exige("VENTA_ATENDER"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/ensamblaje/mecanicos").access(exige("VENTA_ATENDER"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/ensamblaje").access(exige("VENTA_ATENDER"))
+                .requestMatchers(HttpMethod.PUT, "/api/v1/ensamblaje/*").access(exige("VENTA_ATENDER"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/ensamblaje/*/anular").access(exige("VENTA_ATENDER"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/ensamblaje/*/avance").access(exige("PREPARACION_ACTUALIZAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/ensamblaje", "/api/v1/ensamblaje/*/historial").access(exigeAlguno("VENTA_ATENDER", "PREPARACION_ACTUALIZAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/ensamblaje/*/vista").access(exigeAlguno("VENTA_ATENDER", "PREPARACION_ACTUALIZAR"))

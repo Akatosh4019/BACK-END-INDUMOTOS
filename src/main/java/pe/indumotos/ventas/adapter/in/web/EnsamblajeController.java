@@ -5,6 +5,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,6 +42,11 @@ public class EnsamblajeController {
     public void avanzar(@PathVariable long id, @RequestBody EnsamblajeUseCase.Cambio c, Authentication a) {
         servicio.avanzar(id, c, a.getName());
     }
+
+    @PutMapping("/{id}")
+    public EnsamblajeUseCase.Pedido editar(@PathVariable long id,@RequestBody EnsamblajeUseCase.Edicion cambio,Authentication a){return servicio.editar(id,cambio,a.getName());}
+    @PostMapping("/{id}/anular")
+    public EnsamblajeUseCase.Pedido anular(@PathVariable long id,@RequestBody EnsamblajeUseCase.Anulacion cambio,Authentication a){return servicio.anular(id,cambio,a.getName());}
 
     @GetMapping("/reposiciones")
     public List<EnsamblajeUseCase.Envio> envios(Authentication a) { return servicio.envios(a.getName()); }

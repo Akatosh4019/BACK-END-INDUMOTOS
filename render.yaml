@@ -1,0 +1,52 @@
+# Despliegue de la API en Render (plan gratuito) con la base de datos en Neon.
+# Guía paso a paso: docs/DESPLIEGUE_RENDER_NEON.md
+# Este archivo NO contiene secretos: los valores marcados con "sync: false" se escriben en el panel de Render.
+services:
+  - type: web
+    name: indumotos-api
+    runtime: docker
+    plan: free
+    region: virginia            # Igual que la región de Neon (AWS US East 1) para menor latencia.
+    branch: feature/mejoras-funcionales-indumotos
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Render asigna el puerto en PORT; la API debe escuchar en todas las interfaces.
+      - key: SERVER_ADDRESS
+        value: 0.0.0.0
+      # El plan gratuito tiene 512 MB: se limita la memoria de Java para que no se reinicie.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=65 -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=64m
+      # Neon gratuito admite pocas conexiones: un grupo pequeño basta.
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "5"
+      # Render sirve todo por HTTPS: la cookie de sesión debe ser segura.
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      # "demo" carga los datos de práctica la primera vez (base vacía). Para uso real, quitar el perfil demo.
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo
+      # Clave para firmar las sesiones: Render genera una aleatoria (base64, 256 bits).
+      - key: JWT_SECRET_BASE64
+        generateValue: true
+      # Conexión DIRECTA de Neon (sin "-pooler"): jdbc:postgresql://HOST/BASE?sslmode=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Cuenta de Administración (contraseña de mínimo 12 caracteres).
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Contraseña común de las cuentas de práctica (solo con el perfil demo).
+      - key: DEMO_USUARIOS_CLAVE
+        sync: false
+      # Consulta de DNI (opcional).
+      - key: DNI_PROVEEDOR
+        value: apisperu
+      - key: DNI_API_TOKEN
+        sync: false

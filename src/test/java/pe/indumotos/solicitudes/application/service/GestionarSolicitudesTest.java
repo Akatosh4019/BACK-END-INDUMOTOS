@@ -111,7 +111,7 @@ class GestionarSolicitudesTest {
         var error = assertThrows(ReglaNegocioException.class,
             () -> servicio.crear(1, null, lineas, "comercial"));
         assertEquals(Motivo.INVALIDO, error.motivo());
-        assertTrue(error.getMessage().contains("activa del catálogo"));
+        assertTrue(error.getMessage().contains("registradas y disponibles"));
     }
 
     @Test

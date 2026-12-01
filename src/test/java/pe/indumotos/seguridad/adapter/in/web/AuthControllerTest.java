@@ -107,4 +107,35 @@ class AuthControllerTest {
             mock(JdbcTokenRevocationRepository.class)).decode(login.accessToken()).getSubject());
         verify(sesiones).renovar(eq("anterior"), any());
     }
+
+    @Test
+    void cierreConCookieNoNecesitaJwtNiRenovarlo() {
+        var sesiones=mock(pe.indumotos.seguridad.application.port.in.SesionesUseCase.class);
+        var controller=new AuthController(mock(AuthenticationManager.class),new JwtConfig().jwtEncoder(key),
+            mock(PermisoService.class),mock(pe.indumotos.seguridad.application.port.in.AccesoCuentaUseCase.class),sesiones,false);
+        var response=new MockHttpServletResponse();
+        assertEquals(204,controller.logout(null,"cookie-actual","1",response).getStatusCode().value());
+        verify(sesiones).cerrarRenovacion("cookie-actual");verify(sesiones,never()).renovar(any(),any());
+        assertTrue(response.getHeader("Set-Cookie").contains("Max-Age=0"));
+        assertTrue(response.getHeader("Set-Cookie").contains("HttpOnly"));
+        assertTrue(response.getHeader("Set-Cookie").contains("SameSite=Strict"));
+    }
+
+    @Test
+    void cookieSinCabeceraNoPuedeCerrarSesionDesdeFormularioExterno() {
+        var sesiones=mock(pe.indumotos.seguridad.application.port.in.SesionesUseCase.class);
+        var controller=new AuthController(mock(AuthenticationManager.class),new JwtConfig().jwtEncoder(key),
+            mock(PermisoService.class),mock(pe.indumotos.seguridad.application.port.in.AccesoCuentaUseCase.class),sesiones,false);
+        assertThrows(BadCredentialsException.class,()->controller.logout(null,"cookie-actual",null,new MockHttpServletResponse()));
+        verifyNoInteractions(sesiones);
+    }
+
+    @Test
+    void cierreSinCookieYaTerminadaEsIdempotente() {
+        var sesiones=mock(pe.indumotos.seguridad.application.port.in.SesionesUseCase.class);
+        var controller=new AuthController(mock(AuthenticationManager.class),new JwtConfig().jwtEncoder(key),
+            mock(PermisoService.class),mock(pe.indumotos.seguridad.application.port.in.AccesoCuentaUseCase.class),sesiones,false);
+        assertEquals(204,controller.logout(null,null,"1",new MockHttpServletResponse()).getStatusCode().value());
+        verify(sesiones,never()).renovar(any(),any());
+    }
 }

@@ -94,7 +94,7 @@ public class GestionarSolicitudes implements GestionarSolicitudesUseCase {
         var normalizadas = lineas.stream().map(l -> new GestionarSolicitudesUseCase.NuevaLinea(
             l.marca().trim(), l.modelo().trim(), l.color().trim(), l.cantidad())).toList();
         if (normalizadas.stream().anyMatch(l -> !repository.combinacionRegistrada(l.marca(), l.modelo(), l.color())))
-            throw ReglaNegocioException.invalido("La marca, modelo y color deben corresponder a una combinación activa del catálogo");
+            throw ReglaNegocioException.invalido("La marca, modelo y color deben corresponder a motos registradas y disponibles");
         return normalizadas;
     }
 

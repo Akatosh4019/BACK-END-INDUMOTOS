@@ -62,11 +62,22 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(JwtAuthenticationToken authentication, HttpServletResponse response) {
-        sesiones.cerrar(authentication.getToken().getTokenValue(), authentication.getToken().getExpiresAt(),
-            authentication.getToken().getClaimAsString("sid"));
+    public ResponseEntity<Void> logout(JwtAuthenticationToken authentication,
+        @CookieValue(name="indumotos_refresh",required=false) String refresh,
+        @RequestHeader(name="X-Indumotos-Logout",required=false) String comprobacion,
+        HttpServletResponse response) {
+        // Cookie SameSite=Strict y cabecera no simple: no se admite cerrar sesiones por un formulario externo.
+        if (authentication == null && !"1".equals(comprobacion))
+            throw new org.springframework.security.authentication.BadCredentialsException("Cierre de sesión inválido");
+        if (authentication != null) sesiones.cerrar(authentication.getToken().getTokenValue(),
+            authentication.getToken().getExpiresAt(), authentication.getToken().getClaimAsString("sid"));
+        if ("1".equals(comprobacion)) sesiones.cerrarRenovacion(refresh);
         cookie(response, "", 0);
         return ResponseEntity.noContent().build();
+    }
+
+    public ResponseEntity<Void> logout(JwtAuthenticationToken authentication, HttpServletResponse response) {
+        return logout(authentication,null,null,response);
     }
 
     /** Límite de intentos fallidos (se inyecta; por defecto uno propio para pruebas unitarias). */

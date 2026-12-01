@@ -41,7 +41,7 @@ public class SesionRenovableRepository implements SesionesRenovablesPort {
 
     @Transactional
     public Renovacion renovar(String anterior, Instant ahora) {
-        if (anterior == null || anterior.isBlank()) return null;
+        if (anterior == null || anterior.isBlank() || bloquearFamiliaPorToken(anterior) == null) return null;
         var filas = jdbc.query("SELECT s.id, s.familia, s.id_usuario, s.sesion_version, s.expira_en, s.limite_en, " +
                 "s.usado_en, s.revocado_en, u.nombre_usuario, u.sesion_version, u.estado, r.estado " +
                 "FROM sesion_renovable s JOIN usuario u ON u.id_usuario=s.id_usuario " +
@@ -70,9 +70,35 @@ public class SesionRenovableRepository implements SesionesRenovablesPort {
         return new Renovacion(nuevo, (String) f[8], (long) f[3], (Instant) f[5]);
     }
 
+    @Transactional
     public void revocar(UUID familia, Instant ahora) {
+        if (familia != null) {
+            bloquearFamilia(familia);
+            jdbc.update("UPDATE sesion_renovable SET revocado_en=? WHERE familia=? AND revocado_en IS NULL",
+            Timestamp.from(ahora), familia);
+        }
+    }
+
+    @Transactional
+    public void revocarToken(String token, Instant ahora) {
+        if (token == null || token.isBlank()) return;
+        UUID familia = bloquearFamiliaPorToken(token);
         if (familia != null) jdbc.update("UPDATE sesion_renovable SET revocado_en=? WHERE familia=? AND revocado_en IS NULL",
             Timestamp.from(ahora), familia);
+    }
+
+    /** Una raíz estable serializa el cierre con cualquier renovación de la misma sesión. */
+    private UUID bloquearFamiliaPorToken(String token) {
+        var familias = jdbc.query("SELECT familia FROM sesion_renovable WHERE token_hash=?",
+            (rs,n) -> rs.getObject(1,UUID.class), hash(token));
+        if (familias.isEmpty()) return null;
+        UUID familia = familias.getFirst();
+        bloquearFamilia(familia);
+        return familia;
+    }
+
+    private void bloquearFamilia(UUID familia) {
+        jdbc.query("SELECT id FROM sesion_renovable WHERE id=? FOR UPDATE", (rs,n) -> rs.getObject(1,UUID.class), familia);
     }
 
     /**

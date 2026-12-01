@@ -39,6 +39,12 @@ public class GestionSesiones implements SesionesUseCase {
     }
 
     @Override
+    public void cerrarRenovacion(String tokenRenovacion) {
+        if (tokenRenovacion != null && !tokenRenovacion.isBlank())
+            sesiones.revocarToken(tokenRenovacion, Instant.now());
+    }
+
+    @Override
     public int cerrarOtras(String nombreUsuario, String sesionActual) {
         return sesiones.revocarOtras(nombreUsuario, sesionActual == null ? null : UUID.fromString(sesionActual), Instant.now());
     }

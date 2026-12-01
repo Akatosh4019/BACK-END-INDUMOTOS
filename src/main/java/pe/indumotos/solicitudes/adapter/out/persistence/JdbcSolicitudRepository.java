@@ -24,22 +24,28 @@ public class JdbcSolicitudRepository implements SolicitudRepository {
             "SELECT EXISTS(SELECT 1 FROM ubicacion WHERE id_ubicacion = ? AND activo AND tipo='TIENDA')", Boolean.class, id));
     }
 
+    /** Existencias reales ofrecibles; el catálogo general se conserva para registrar motos. */
+    private static final String STOCK_DISPONIBLE =
+        " FROM motocicleta m JOIN motocicleta_ubicacion_actual a ON a.id_motocicleta=m.id_motocicleta " +
+        "JOIN ubicacion u ON u.id_ubicacion=a.id_ubicacion AND u.activo " +
+        "WHERE NOT EXISTS(SELECT 1 FROM venta_motocicleta v WHERE v.id_motocicleta=m.id_motocicleta) " +
+        "AND NOT EXISTS(SELECT 1 FROM envio_solicitud_motocicleta e WHERE e.id_motocicleta=m.id_motocicleta AND e.recibido_en IS NULL) " +
+        "AND coalesce((SELECT d.estado FROM disponibilidad_evento d WHERE d.id_motocicleta=m.id_motocicleta ORDER BY d.id_evento DESC LIMIT 1),'HABILITADA') <> 'BLOQUEADA' " +
+        "AND NOT EXISTS(SELECT 1 FROM solicitud_ensamblaje_unidad x WHERE x.id_motocicleta=m.id_motocicleta AND x.retirada_en IS NULL AND NOT EXISTS(SELECT 1 FROM envio_solicitud_motocicleta z WHERE z.id_motocicleta=x.id_motocicleta AND z.recibido_en IS NOT NULL)) " +
+        "AND NOT EXISTS(SELECT 1 FROM diferencia_datos f WHERE f.id_motocicleta=m.id_motocicleta AND f.estado='PENDIENTE') ";
+
     @Override
     public List<OpcionMotocicleta> opcionesMotocicleta() {
-        return jdbc.query("SELECT c.marca,c.modelo,c.color FROM catalogo_motocicleta c " +
-            "JOIN catalogo_modelo m ON lower(btrim(m.marca))=lower(btrim(c.marca)) " +
-            "AND lower(btrim(m.modelo))=lower(btrim(c.modelo)) WHERE m.activo AND c.activo " +
-            "ORDER BY c.marca,c.modelo,c.color", (rs,n) -> new OpcionMotocicleta(
+        return jdbc.query("SELECT DISTINCT m.marca,m.modelo,m.color" + STOCK_DISPONIBLE +
+            "ORDER BY m.marca,m.modelo,m.color", (rs,n) -> new OpcionMotocicleta(
                 rs.getString(1),rs.getString(2),rs.getString(3)));
     }
 
     @Override
     public boolean combinacionRegistrada(String marca, String modelo, String color) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
-            "SELECT EXISTS(SELECT 1 FROM catalogo_motocicleta c JOIN catalogo_modelo m " +
-            "ON lower(btrim(m.marca))=lower(btrim(c.marca)) AND lower(btrim(m.modelo))=lower(btrim(c.modelo)) " +
-            "WHERE lower(btrim(c.marca))=lower(?) AND lower(btrim(c.modelo))=lower(?) " +
-            "AND lower(btrim(c.color))=lower(?) AND m.activo AND c.activo)",
+            "SELECT EXISTS(SELECT 1" + STOCK_DISPONIBLE +
+            "AND lower(btrim(m.marca))=lower(?) AND lower(btrim(m.modelo))=lower(?) AND lower(btrim(m.color))=lower(?))",
             Boolean.class, marca, modelo, color));
     }
 

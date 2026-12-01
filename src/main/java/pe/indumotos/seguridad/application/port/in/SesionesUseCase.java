@@ -22,6 +22,9 @@ public interface SesionesUseCase {
     /** Cierra la sesión actual: el token de acceso deja de valer y la familia ya no se renueva. */
     void cerrar(String tokenAcceso, Instant expiraEn, String sesion);
 
+    /** Cierra la familia de la cookie actual, sin emitir ni renovar pases de acceso. */
+    void cerrarRenovacion(String tokenRenovacion);
+
     /**
      * Cierra las demás sesiones de la cuenta y deja abierta la actual.
      * @param sesionActual identificador de la sesión (claim {@code sid}), o null.

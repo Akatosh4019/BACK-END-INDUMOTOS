@@ -66,7 +66,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/solicitudes-acceso").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/solicitudes-acceso/*/aprobar", "/api/v1/solicitudes-acceso/*/rechazar").access(exige("USUARIOS_CREAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/perfil").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/auth/perfil/clave", "/api/v1/auth/perfil/telefono").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/perfil/cerrar-otras-sesiones").authenticated()

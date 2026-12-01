@@ -13,6 +13,8 @@ public interface SesionesRenovablesPort {
 
     void revocar(UUID familia, Instant ahora);
 
+    void revocarToken(String token, Instant ahora);
+
     int revocarOtras(String usuario, UUID familiaActual, Instant ahora);
 
     UUID familia(String token);

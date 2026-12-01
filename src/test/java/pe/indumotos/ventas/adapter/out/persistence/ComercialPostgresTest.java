@@ -75,6 +75,30 @@ class ComercialPostgresTest {
         return new DatosRegistroVenta("GAR-1","",comprobante,"B001-1","2026-11-30","Cliente Prueba",new BigDecimal(precio),"Efectivo","","987654321","SIXTO",entrega,"","PENDIENTE");
     }
 
+    @Test void cierreConCookieAnteriorRevocaTodaLaFamiliaYConservaOtrasSesiones(){caso(id->{
+        var sesiones=new pe.indumotos.seguridad.adapter.out.persistence.SesionRenovableRepository(jdbc);
+        var ahora=java.time.Instant.now();
+        String anterior=sesiones.crear("sixto",0,ahora),otra=sesiones.crear("sixto",0,ahora);
+        var familia=sesiones.familia(anterior);var familiaOtra=sesiones.familia(otra);
+        var renovada=sesiones.renovar(anterior,ahora.plusSeconds(16*60));assertNotNull(renovada);
+        sesiones.revocarToken(anterior,ahora.plusSeconds(16*60+1));
+        assertFalse(sesiones.activa(familia));assertTrue(sesiones.activa(familiaOtra));
+        assertNull(sesiones.renovar(renovada.token(),ahora.plusSeconds(16*60+2)));
+        sesiones.revocarToken(anterior,ahora.plusSeconds(16*60+3));
+        sesiones.revocarToken("cookie-inexistente",ahora);
+        assertTrue(sesiones.activa(familiaOtra));
+    });}
+
+    @Test void opcionesReposicionSoloIncluyenExistenciasDisponibles(){caso(id->{
+        var repo=new pe.indumotos.solicitudes.adapter.out.persistence.JdbcSolicitudRepository(jdbc);
+        assertTrue(repo.combinacionRegistrada("RONCO","CITY","GRIS"));
+        assertFalse(repo.combinacionRegistrada("Honda","MODELO SIN MOTO","ROJO"));
+        assertEquals(1,repo.opcionesMotocicleta().size());
+        disponibilidad.cambiar(id,"BLOQUEADA","Revisión de unidad","admin");
+        assertFalse(repo.combinacionRegistrada("RONCO","CITY","GRIS"));
+        assertTrue(repo.opcionesMotocicleta().isEmpty());
+    });}
+
     @Test void buscaConFichaCompletaYPreparacionEnCaja(){caso(id->{
         var r=servicio.buscar("RONCO","CITY","GRIS","",null,0,"sixto");assertEquals(1,r.totalElementos());
         var m=r.items().getFirst();

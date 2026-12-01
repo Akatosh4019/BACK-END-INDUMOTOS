@@ -9,11 +9,11 @@ import pe.indumotos.inventario.domain.ReferenciaCatalogo;
 public interface FichaAmpliadaUseCase {
 
     /**
-     * La ficha de la unidad, lo que el catálogo define para su modelo y quién la actualizó por última vez.
+     * La ficha de la unidad, lo que el catálogo define para su modelo, sus fotos vigentes y quién la actualizó por última vez.
      * {@code aviso} explica si lo guardado ya no coincide con el catálogo (p. ej. tras cambiar el modelo).
      */
-    record Ficha(FichaAmpliada datos, ReferenciaCatalogo catalogo, String actualizadoPor,
-                 OffsetDateTime actualizadoEn, String aviso) {}
+    record Ficha(FichaAmpliada datos, ReferenciaCatalogo catalogo, List<FotosMotocicletaUseCase.Foto> fotos,
+                 String actualizadoPor, OffsetDateTime actualizadoEn, String aviso) {}
 
     /** Un guardado de la ficha: cómo quedó, quién lo hizo y cuándo. */
     record Cambio(FichaAmpliada datos, String actor, OffsetDateTime fecha) {}

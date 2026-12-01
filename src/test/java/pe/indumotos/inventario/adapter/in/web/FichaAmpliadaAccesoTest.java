@@ -96,7 +96,7 @@ class FichaAmpliadaAccesoTest {
     void entregaLaFichaConSuVersion() throws Exception {
         when(permisos.permitido("rhuaman", "INVENTARIO_CONSULTAR")).thenReturn(true);
         when(fichas.consultar(7)).thenReturn(new FichaAmpliadaUseCase.Ficha(
-            new FichaAmpliada(2026, 150, "Manual", "Gasolina", null, 2), REFERENCIA, "Rosa Huamán Torres",
+            new FichaAmpliada(2026, 150, "Manual", "Gasolina", null, 2), REFERENCIA, java.util.List.of(), "Rosa Huamán Torres",
             OffsetDateTime.parse("2026-11-30T10:00:00-05:00"), null));
         mvc.perform(get("/api/v1/motocicletas/7/ficha-ampliada").header("Authorization", "Bearer token-demo"))
             .andExpect(status().isOk())
@@ -120,7 +120,7 @@ class FichaAmpliadaAccesoTest {
     void guardaConElActorDeLaSesion() throws Exception {
         when(permisos.permitido("rhuaman", "FICHAS_EDITAR")).thenReturn(true);
         when(fichas.guardar(eq(7L), any(), eq("rhuaman"))).thenReturn(new FichaAmpliadaUseCase.Ficha(
-            new FichaAmpliada(2026, 150, "Manual", "Gasolina", "Prueba", 1), REFERENCIA, "Rosa Huamán Torres", OffsetDateTime.now(), null));
+            new FichaAmpliada(2026, 150, "Manual", "Gasolina", "Prueba", 1), REFERENCIA, java.util.List.of(), "Rosa Huamán Torres", OffsetDateTime.now(), null));
         mvc.perform(put("/api/v1/motocicletas/7/ficha-ampliada").header("Authorization", "Bearer token-demo")
                 .contentType(MediaType.APPLICATION_JSON).content(CUERPO))
             .andExpect(status().isOk())

@@ -21,7 +21,9 @@ import pe.indumotos.shared.domain.ReglaNegocioException;
 class FichaAmpliadaServiceTest {
     private static final ReferenciaCatalogo CB190 = ReferenciaCatalogo.de("COMBUSTION", 184, "Mecánica de 5 velocidades");
     private final FichaAmpliadaRepository fichas = mock(FichaAmpliadaRepository.class);
-    private final FichaAmpliadaService servicio = new FichaAmpliadaService(fichas,
+    private final pe.indumotos.inventario.application.port.out.FotosMotocicletaRepository fotos =
+        mock(pe.indumotos.inventario.application.port.out.FotosMotocicletaRepository.class);
+    private final FichaAmpliadaService servicio = new FichaAmpliadaService(fichas, fotos,
         Clock.fixed(Instant.parse("2026-11-30T15:00:00Z"), ZoneId.of("America/Lima")));
 
     private void existe(ReferenciaCatalogo referencia) {

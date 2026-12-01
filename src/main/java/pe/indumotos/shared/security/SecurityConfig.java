@@ -155,6 +155,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/catalogo-tipos", "/api/v1/catalogo-tipos/**").access(exige("CATALOGO_GESTIONAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/motocicletas/*", "/api/v1/motocicletas/*/ficha-ampliada")
                     .access(exige("FICHAS_EDITAR"))
+                .requestMatchers(HttpMethod.POST, "/api/v1/motocicletas/*/fotos").access(exige("FICHAS_EDITAR"))
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/motocicletas/*/fotos/*").access(exige("FICHAS_EDITAR"))
                 .requestMatchers(HttpMethod.GET, "/api/v1/ubicaciones").access(exige("UBICACIONES_CONSULTAR"))
                 .requestMatchers(HttpMethod.POST, "/api/v1/ubicaciones").access(exige("PERMISOS_ASIGNAR"))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/ubicaciones/*", "/api/v1/ubicaciones/*/estado").access(exige("PERMISOS_ASIGNAR"))

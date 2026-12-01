@@ -17,27 +17,35 @@ public class TesseractLectorGuia implements LectorTextoGuia {
         Path temporal = null;
         Process proceso = null;
         try {
-            temporal = Files.createTempFile("indumotos-guia-", "." + ("image/png".equals(tipoMime) ? "png" : "jpg"));
+            temporal = Files.createTempFile(
+                    "indumotos-guia-", "." + ("image/png".equals(tipoMime) ? "png" : "jpg"));
             Files.write(temporal, contenido);
             proceso = new ProcessBuilder("tesseract", temporal.toString(), "stdout", "-l", "spa")
-                .redirectErrorStream(true).start();
+                    .redirectErrorStream(true)
+                    .start();
             if (!proceso.waitFor(30, TimeUnit.SECONDS)) {
                 proceso.destroyForcibly();
-                throw ReglaNegocioException.noDisponible("La lectura de la guía tardó demasiado. Inténtalo de nuevo.");
+                throw ReglaNegocioException.noDisponible(
+                        "La lectura de la guía tardó demasiado. Inténtalo de nuevo.");
             }
             byte[] salida = proceso.getInputStream().readNBytes(1_000_001);
             if (proceso.exitValue() != 0 || salida.length > 1_000_000)
-                throw ReglaNegocioException.noProcesable("No se pudo leer el texto de una foto de la guía.");
+                throw ReglaNegocioException.noProcesable(
+                        "No se pudo leer el texto de una foto de la guía.");
             return new String(salida, StandardCharsets.UTF_8);
         } catch (IOException ex) {
-            throw ReglaNegocioException.noDisponible("El lector de guías no está disponible.", ex);
+            throw ReglaNegocioException.noDisponible(
+                    "El lector de guías no está disponible.", ex);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw ReglaNegocioException.noDisponible("Se interrumpió la lectura de la guía.", ex);
         } finally {
             if (proceso != null && proceso.isAlive()) proceso.destroyForcibly();
             if (temporal != null) {
-                try { Files.deleteIfExists(temporal); } catch (IOException ignored) { }
+                try {
+                    Files.deleteIfExists(temporal);
+                } catch (IOException ignored) {
+                }
             }
         }
     }

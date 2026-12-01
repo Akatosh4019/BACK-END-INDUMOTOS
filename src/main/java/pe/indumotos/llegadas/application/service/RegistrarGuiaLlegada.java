@@ -24,7 +24,7 @@ public class RegistrarGuiaLlegada implements RegistrarGuiaLlegadaUseCase {
     @Override
     @Transactional
     public Llegada registrar(String numeroGuia, String receptor, int declarada, int recibida,
-        String observacion, List<ImagenNueva> archivos) {
+            String observacion, List<ImagenNueva> archivos) {
         if (archivos == null || archivos.isEmpty() || archivos.size() > MAX_IMAGENES)
             throw invalido("Adjunta entre una y tres fotos de la guía.");
         if (numeroGuia == null || numeroGuia.isBlank() || numeroGuia.trim().length() > 120)
@@ -35,8 +35,12 @@ public class RegistrarGuiaLlegada implements RegistrarGuiaLlegadaUseCase {
         Llegada llegada = llegadas.ejecutar(numeroGuia, receptor, declarada, recibida, observacion);
         for (int i = 0; i < archivos.size(); i++) {
             ImagenNueva archivo = archivos.get(i);
-            imagenes.guardar(llegada.id(), i + 1, nombreSeguro(archivo, i + 1),
-                archivo.tipoMime(), archivo.contenido());
+            imagenes.guardar(
+                    llegada.id(),
+                    i + 1,
+                    nombreSeguro(archivo, i + 1),
+                    archivo.tipoMime(),
+                    archivo.contenido());
         }
         return llegada;
     }

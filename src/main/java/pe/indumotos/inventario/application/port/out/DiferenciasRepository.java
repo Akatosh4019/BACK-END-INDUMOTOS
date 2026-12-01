@@ -20,7 +20,8 @@ public interface DiferenciasRepository {
 
     void bloquearMoto(long motoId);
 
-    void resolver(long casoId, String anterior, String corregido, String fuente, String resolucion, String actor);
+    void resolver(long casoId, String anterior, String corregido, String fuente, String resolucion,
+            String actor);
 
     String rolDe(String usuario);
 }

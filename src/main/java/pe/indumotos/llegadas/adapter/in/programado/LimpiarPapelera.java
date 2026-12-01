@@ -8,7 +8,9 @@ import org.springframework.stereotype.Component;
 public class LimpiarPapelera {
     private final CorregirLlegadaUseCase correcciones;
 
-    public LimpiarPapelera(CorregirLlegadaUseCase correcciones) { this.correcciones = correcciones; }
+    public LimpiarPapelera(CorregirLlegadaUseCase correcciones) {
+        this.correcciones = correcciones;
+    }
 
     @Scheduled(cron = "0 15 2 * * *", zone = "America/Lima")
     public void ejecutar() { correcciones.purgarVencidas(); }

@@ -19,14 +19,16 @@ public class GuiaOcrController {
     public GuiaOcrController(ExtraerBorradoresGuiaUseCase extractor) { this.extractor = extractor; }
 
     @GetMapping("/{id}/sugerencias-ocr")
-    public ResponseEntity<ExtraerBorradoresGuiaUseCase.Resultado> sugerencias(@PathVariable long id) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(extractor.extraer(id));
+    public ResponseEntity<ExtraerBorradoresGuiaUseCase.Resultado> sugerencias(
+            @PathVariable long id) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(extractor.extraer(id));
     }
-
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> errorOcr(ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error",
-            ex.getReason() == null ? "No se pudo leer la guía" : ex.getReason()));
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of(
+                "error", ex.getReason() == null ? "No se pudo leer la guía" : ex.getReason()));
     }
 }

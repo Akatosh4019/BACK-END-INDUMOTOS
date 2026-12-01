@@ -20,10 +20,17 @@ public class RecorridoMotocicleta implements RecorridoMotocicletaUseCase {
 
     @Override
     public Recorrido consultar(long id) {
-        var moto = recorridos.moto(id).orElseThrow(() -> ReglaNegocioException.noEncontrado("Motocicleta no encontrada"));
+        var moto = recorridos.moto(id)
+                .orElseThrow(() -> ReglaNegocioException.noEncontrado("Motocicleta no encontrada"));
         var eventos = new ArrayList<>(recorridos.eventos(id));
-        eventos.sort(Comparator.comparing(Evento::fecha, Comparator.nullsFirst(Comparator.naturalOrder())));
+        eventos.sort(Comparator.comparing(
+                Evento::fecha, Comparator.nullsFirst(Comparator.naturalOrder())));
         boolean vendida = eventos.stream().anyMatch(e -> "VENTA".equals(e.tipo()));
-        return new Recorrido(moto, recorridos.ubicacionActual(id), recorridos.enCamino(id).orElse(null), vendida, eventos);
+        return new Recorrido(
+                moto,
+                recorridos.ubicacionActual(id),
+                recorridos.enCamino(id).orElse(null),
+                vendida,
+                eventos);
     }
 }

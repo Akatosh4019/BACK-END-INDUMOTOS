@@ -1,6 +1,9 @@
 package pe.indumotos.inventario.domain;
 
-/** Chasis oculto para listas y pantallas fuera de la ficha: solo los últimos cuatro caracteres ("**** 1234"). */
+/**
+ * Chasis oculto para listas y pantallas fuera de la ficha: solo los últimos cuatro caracteres
+ * ("**** 1234").
+ */
 public final class ChasisVista {
     private ChasisVista() {}
 

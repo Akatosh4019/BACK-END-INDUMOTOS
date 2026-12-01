@@ -23,8 +23,12 @@ public class ConsultarDetalleLlegada implements ConsultarDetalleLlegadaUseCase {
         Llegada llegada = llegadas.buscarPorId(llegadaId);
         List<Motocicleta> fichas = motocicletas.listarPorLlegada(llegadaId);
         var confirmacion = llegadas.confirmacion(llegadaId);
-        return new Detalle(llegada, fichas, fichas.size(), llegada.cantidadRecibida() - fichas.size(),
-            confirmacion.map(LlegadaRepository.Confirmacion::usuario).orElse(null),
-            confirmacion.map(LlegadaRepository.Confirmacion::fecha).orElse(null));
+        return new Detalle(
+                llegada,
+                fichas,
+                fichas.size(),
+                llegada.cantidadRecibida() - fichas.size(),
+                confirmacion.map(LlegadaRepository.Confirmacion::usuario).orElse(null),
+                confirmacion.map(LlegadaRepository.Confirmacion::fecha).orElse(null));
     }
 }

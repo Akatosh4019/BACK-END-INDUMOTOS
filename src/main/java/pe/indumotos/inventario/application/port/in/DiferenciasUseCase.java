@@ -11,7 +11,10 @@ public interface DiferenciasUseCase {
         String resolutor, OffsetDateTime resueltaEn) {}
     record Pagina(List<Caso> items, int pagina, long totalElementos) {}
 
-    /** @param estado PENDIENTE, RESUELTA o TODAS; quien no es de Inventarios solo ve los que reportó. */
+    /**
+     * @param estado PENDIENTE, RESUELTA o TODAS; quien no es de Inventarios solo ve los que
+     * reportó.
+     */
     Pagina listar(String actor, String estado, int pagina);
 
     void reportar(long motoId, String campo, String observado, String descripcion, String actor);

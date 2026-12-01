@@ -23,39 +23,45 @@ import pe.indumotos.inventario.application.port.in.RegistrarMotocicletaUseCase;
 @RequestMapping("/api/v1/llegadas/{id}/registro")
 public class RegistroGuiaController {
     private final RegistroGuiaUseCase registro;
+
     public RegistroGuiaController(RegistroGuiaUseCase registro) { this.registro = registro; }
 
     @GetMapping
-    public RegistroGuiaUseCase.Estado consultar(@PathVariable long id) { return registro.consultar(id); }
+    public RegistroGuiaUseCase.Estado consultar(@PathVariable long id) {
+        return registro.consultar(id);
+    }
 
     @PutMapping("/borradores/{posicion}")
     public RegistroGuiaUseCase.Estado guardar(@PathVariable long id, @PathVariable int posicion,
-        @RequestBody RegistroGuiaUseCase.Borrador borrador, Authentication usuario) {
-        return registro.guardar(id,posicion,borrador,usuario.getName());
+            @RequestBody RegistroGuiaUseCase.Borrador borrador, Authentication usuario) {
+        return registro.guardar(id, posicion, borrador, usuario.getName());
     }
 
     @PostMapping("/finalizar")
-    public RegistroGuiaUseCase.Estado finalizar(@PathVariable long id, @Valid @RequestBody AlmacenRecepcion datos,
-        Authentication usuario) {
-        return registro.finalizar(id,datos.almacenId(),usuario.getName());
+    public RegistroGuiaUseCase.Estado finalizar(@PathVariable long id,
+            @Valid @RequestBody AlmacenRecepcion datos, Authentication usuario) {
+        return registro.finalizar(id, datos.almacenId(), usuario.getName());
     }
 
     public record AlmacenRecepcion(@NotNull @Positive Long almacenId) {}
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String,String>> error(ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error",ex.getReason()));
+    public ResponseEntity<Map<String, String>> error(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", ex.getReason()));
     }
 
     @ExceptionHandler(RegistrarMotocicletaUseCase.DatosInvalidos.class)
-    public ResponseEntity<Map<String,Object>> fichaInvalida(RegistrarMotocicletaUseCase.DatosInvalidos ex) {
-        return ResponseEntity.badRequest().body(Map.of("error","Corrige un borrador antes de finalizar.",
-            "errores",ex.errores()));
+    public ResponseEntity<Map<String, Object>> fichaInvalida(
+            RegistrarMotocicletaUseCase.DatosInvalidos ex) {
+        return ResponseEntity.badRequest()
+                .body(Map.of(
+                        "error", "Corrige un borrador antes de finalizar.",
+                        "errores", ex.errores()));
     }
 
     @ExceptionHandler(RegistrarMotocicletaUseCase.ChasisDuplicado.class)
-    public ResponseEntity<Map<String,String>> chasisDuplicado() {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",
-            "Un chasis ya está registrado. Revisa los borradores de esta guía."));
+    public ResponseEntity<Map<String, String>> chasisDuplicado() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "error", "Un chasis ya está registrado. Revisa los borradores de esta guía."));
     }
 }

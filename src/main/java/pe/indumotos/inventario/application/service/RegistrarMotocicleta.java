@@ -20,8 +20,8 @@ public class RegistrarMotocicleta implements RegistrarMotocicletaUseCase {
     @Override
     @Transactional
     public Motocicleta ejecutar(long llegadaId, String marca, String modelo, String color,
-        String chasisCompleto, String numeroMotor, String dua, String itemDua,
-        String creadorUsuario) {
+            String chasisCompleto, String numeroMotor, String dua, String itemDua,
+            String creadorUsuario) {
         Map<String, String> errores = new LinkedHashMap<>();
         if (llegadaId <= 0) errores.put("llegadaId", "Selecciona una llegada válida.");
         campoObligatorio(errores, "marca", marca, "Ingresa la marca.");
@@ -42,15 +42,21 @@ public class RegistrarMotocicleta implements RegistrarMotocicletaUseCase {
             throw ReglaNegocioException.conflicto("El registro de esta guía ya terminó.");
         String chasis = chasisCompleto.trim();
         repository.buscarIdPorChasis(chasis).ifPresent(id -> { throw new ChasisDuplicado(id); });
+        if (repository.buscarIdPorMotor(numeroMotor.trim()).isPresent()) {
+            throw new DatosInvalidos(Map.of("numeroMotor", "Este número de motor ya está registrado en otra moto."));
+        }
         if (!repository.combinacionRegistrada(marca.trim(), modelo.trim(), color.trim()))
-            throw new DatosInvalidos(Map.of("modelo", "Selecciona una combinación registrada en el catálogo."));
-        // Si otra persona registra el mismo chasis a la vez, el repositorio responde ChasisDuplicado.
-        return repository.guardar(llegadaId, marca.trim(), modelo.trim(), color.trim(),
-            chasis, numeroMotor.trim(), dua.trim(), itemDua.trim(), creadorUsuario);
+            throw new DatosInvalidos(
+                    Map.of("modelo", "Selecciona una combinación registrada en el catálogo."));
+        // Si otra persona registra el mismo chasis a la vez,
+        // el repositorio responde ChasisDuplicado.
+        return repository.guardar(
+                llegadaId, marca.trim(), modelo.trim(), color.trim(),
+                chasis, numeroMotor.trim(), dua.trim(), itemDua.trim(), creadorUsuario);
     }
 
     private void campoObligatorio(Map<String, String> errores, String codigo, String valor,
-        String mensaje) {
+            String mensaje) {
         if (valor == null || valor.isBlank()) errores.put(codigo, mensaje);
     }
 

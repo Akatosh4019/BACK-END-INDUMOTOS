@@ -16,5 +16,6 @@ public interface ConsultarHistorialMotocicletaUseCase {
 
     record Unidad(long id, String chasisCompleto, String marca, String modelo, String color) {}
 
-    ConsultarHistorialMotocicletaUseCase.Pagina consultar(long id, LocalDate desde, LocalDate hasta, int pagina, int tamano);
+    ConsultarHistorialMotocicletaUseCase.Pagina consultar(long id, LocalDate desde,
+            LocalDate hasta, int pagina, int tamano);
 }

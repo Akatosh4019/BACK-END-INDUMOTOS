@@ -22,46 +22,71 @@ import pe.indumotos.inventario.application.port.in.DisponibilidadUseCase;
 public class Sprint3Controller {
     private final DisponibilidadUseCase disponibilidad;
     private final DiferenciasUseCase diferencias;
-    public Sprint3Controller(DisponibilidadUseCase disponibilidad,DiferenciasUseCase diferencias){
-        this.disponibilidad=disponibilidad;this.diferencias=diferencias;
+
+    public Sprint3Controller(DisponibilidadUseCase disponibilidad, DiferenciasUseCase diferencias) {
+        this.disponibilidad = disponibilidad;
+        this.diferencias = diferencias;
     }
-    public record Cambio(@NotBlank String estado,@NotBlank @Size(max=500) String motivo) {}
-    public record Reporte(@NotNull @Positive Long motocicletaId,@NotBlank String campo,
-        @NotBlank @Size(max=300) String valorObservado,
-        @NotBlank @Size(max=1000) String descripcion) {}
-    public record Resolucion(@NotBlank @Size(max=300) String valorCorregido,
-        @NotBlank @Size(max=500) String fuente,
-        @NotBlank @Size(max=1000) String resolucion) {}
+
+    public record Cambio(
+            @NotBlank String estado,
+            @NotBlank @Size(max = 500) String motivo) {}
+
+    public record Reporte(
+            @NotNull @Positive Long motocicletaId,
+            @NotBlank String campo,
+            @NotBlank @Size(max = 300) String valorObservado,
+            @NotBlank @Size(max = 1000) String descripcion) {}
+
+    public record Resolucion(
+            @NotBlank @Size(max = 300) String valorCorregido,
+            @NotBlank @Size(max = 500) String fuente,
+            @NotBlank @Size(max = 1000) String resolucion) {}
 
     @GetMapping("/disponibilidad")
     public DisponibilidadUseCase.Pagina buscar(@RequestParam String chasis,
-        @RequestParam(defaultValue="0") int pagina){return disponibilidad.buscar(chasis,pagina);}
+            @RequestParam(defaultValue = "0") int pagina) {
+        return disponibilidad.buscar(chasis, pagina);
+    }
+
     @GetMapping("/motocicletas/{id}/disponibilidad")
-    public DisponibilidadUseCase.Unidad consultar(@PathVariable long id){return disponibilidad.consultar(id);}
+    public DisponibilidadUseCase.Unidad consultar(@PathVariable long id) {
+        return disponibilidad.consultar(id);
+    }
+
     @GetMapping("/motocicletas/{id}/disponibilidad/historial")
-    public java.util.List<DisponibilidadUseCase.Evento> historial(@PathVariable long id){
+    public java.util.List<DisponibilidadUseCase.Evento> historial(@PathVariable long id) {
         return disponibilidad.historial(id);
     }
+
     @PostMapping("/motocicletas/{id}/disponibilidad")
     public DisponibilidadUseCase.Unidad cambiar(@PathVariable long id,
-        @Valid @RequestBody Cambio cambio,Authentication actor){
-        return disponibilidad.cambiar(id,cambio.estado(),cambio.motivo(),actor.getName());
+            @Valid @RequestBody Cambio cambio, Authentication actor) {
+        return disponibilidad.cambiar(id, cambio.estado(), cambio.motivo(), actor.getName());
     }
+
     @GetMapping("/diferencias")
-    public DiferenciasUseCase.Pagina listar(@RequestParam(defaultValue="PENDIENTE") String estado,
-        @RequestParam(defaultValue="0") int pagina,Authentication actor){
-        return diferencias.listar(actor.getName(),estado,pagina);
+    public DiferenciasUseCase.Pagina listar(
+            @RequestParam(defaultValue = "PENDIENTE") String estado,
+            @RequestParam(defaultValue = "0") int pagina,
+            Authentication actor) {
+        return diferencias.listar(actor.getName(), estado, pagina);
     }
+
     @PostMapping("/diferencias")
-    public ResponseEntity<Void> reportar(@Valid @RequestBody Reporte reporte,Authentication actor){
-        diferencias.reportar(reporte.motocicletaId(),reporte.campo(),reporte.valorObservado(),
-            reporte.descripcion(),actor.getName());
+    public ResponseEntity<Void> reportar(@Valid @RequestBody Reporte reporte,
+            Authentication actor) {
+        diferencias.reportar(
+                reporte.motocicletaId(), reporte.campo(), reporte.valorObservado(),
+                reporte.descripcion(), actor.getName());
         return ResponseEntity.status(201).build();
     }
+
     @PostMapping("/diferencias/{id}/resolucion")
-    public ResponseEntity<Void> resolver(@PathVariable long id,@Valid @RequestBody Resolucion datos,
-        Authentication actor){
-        diferencias.resolver(id,datos.valorCorregido(),datos.fuente(),datos.resolucion(),actor.getName());
+    public ResponseEntity<Void> resolver(@PathVariable long id,
+            @Valid @RequestBody Resolucion datos, Authentication actor) {
+        diferencias.resolver(
+                id, datos.valorCorregido(), datos.fuente(), datos.resolucion(), actor.getName());
         return ResponseEntity.noContent().build();
     }
 }

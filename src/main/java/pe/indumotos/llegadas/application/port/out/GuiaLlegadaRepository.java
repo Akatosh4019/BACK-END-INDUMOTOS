@@ -6,7 +6,8 @@ import pe.indumotos.llegadas.application.port.in.RegistrarGuiaLlegadaUseCase.Res
 
 /** Puerto de salida: fotos de la guía de una llegada. */
 public interface GuiaLlegadaRepository {
-    void guardar(long llegadaId, int orden, String nombreArchivo, String tipoMime, byte[] contenido);
+    void guardar(long llegadaId, int orden, String nombreArchivo, String tipoMime,
+            byte[] contenido);
 
     List<Resumen> listar(long llegadaId);
 

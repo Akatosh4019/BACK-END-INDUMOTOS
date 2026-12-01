@@ -15,27 +15,36 @@ public class JdbcLecturasGuiaRepository implements LecturasGuiaRepository {
 
     @Override
     public Optional<Integer> fotosAnalizadas(long llegadaId) {
-        return jdbc.query("SELECT fotos_analizadas FROM ocr_lectura_guia WHERE id_llegada=?",
-            (rs,n) -> rs.getInt(1), llegadaId).stream().findFirst();
+        return jdbc.query(
+                "SELECT fotos_analizadas FROM ocr_lectura_guia WHERE id_llegada=?",
+                (rs, n) -> rs.getInt(1),
+                llegadaId).stream().findFirst();
     }
 
     @Override
     public List<Sugerencia> sugerencias(long llegadaId) {
-        return jdbc.query("SELECT pagina,marca,modelo,color,chasis_completo,numero_motor,dua,item_dua " +
-            "FROM ocr_sugerencia_guia WHERE id_llegada=? ORDER BY posicion",
-            (rs,n) -> new Sugerencia(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getString(4),
-                rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8)), llegadaId);
+        return jdbc.query(
+                "SELECT pagina,marca,modelo,color,chasis_completo,numero_motor,dua,item_dua " +
+                "FROM ocr_sugerencia_guia WHERE id_llegada=? ORDER BY posicion",
+                (rs, n) -> new Sugerencia(
+                        rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8)),
+                llegadaId);
     }
 
     @Override
     public void guardar(long llegadaId, int fotosAnalizadas, List<Sugerencia> sugerencias) {
-        jdbc.update("INSERT INTO ocr_lectura_guia(id_llegada,fotos_analizadas) VALUES (?,?)", llegadaId, fotosAnalizadas);
+        jdbc.update(
+                "INSERT INTO ocr_lectura_guia(id_llegada,fotos_analizadas) VALUES (?,?)",
+                llegadaId, fotosAnalizadas);
         for (int i = 0; i < sugerencias.size(); i++) {
             var s = sugerencias.get(i);
-            jdbc.update("INSERT INTO ocr_sugerencia_guia(id_llegada,posicion,pagina,marca,modelo,color," +
-                "chasis_completo,numero_motor,dua,item_dua) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                llegadaId, i + 1, s.pagina(), s.marca(), s.modelo(), s.color(), s.chasisCompleto(),
-                s.numeroMotor(), s.dua(), s.itemDua());
+            jdbc.update(
+                    "INSERT INTO ocr_sugerencia_guia" +
+                    "(id_llegada,posicion,pagina,marca,modelo,color," +
+                    "chasis_completo,numero_motor,dua,item_dua) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    llegadaId, i + 1, s.pagina(), s.marca(), s.modelo(), s.color(),
+                    s.chasisCompleto(), s.numeroMotor(), s.dua(), s.itemDua());
         }
     }
 }

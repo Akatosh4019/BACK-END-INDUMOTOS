@@ -9,10 +9,12 @@ public interface RegistrarGuiaLlegadaUseCase {
     int MAX_BYTES = 5 * 1024 * 1024;
 
     record ImagenNueva(String nombreArchivo, String tipoMime, byte[] contenido) {}
-    record Imagen(long id, long llegadaId, int orden, String nombreArchivo, String tipoMime, byte[] contenido) {}
+    record Imagen(long id, long llegadaId, int orden, String nombreArchivo, String tipoMime,
+            byte[] contenido) {}
     record Resumen(long id, int orden, String nombreArchivo, String tipoMime, int tamano) {}
 
-    Llegada registrar(String numeroGuia, String receptor, int declarada, int recibida, String observacion,
+    Llegada registrar(String numeroGuia, String receptor, int declarada, int recibida,
+            String observacion,
                       List<ImagenNueva> archivos);
 
     List<Resumen> listar(long llegadaId);

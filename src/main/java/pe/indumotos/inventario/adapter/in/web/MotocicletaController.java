@@ -40,45 +40,53 @@ public class MotocicletaController {
     private final EditarMotocicletaUseCase editar;
 
     public MotocicletaController(RegistrarMotocicletaUseCase registrar, PermisosUseCase permisos,
-        ConsultarMotocicletasFiltradasUseCase consultarFiltradas, EditarMotocicletaUseCase editar) {
+            ConsultarMotocicletasFiltradasUseCase consultarFiltradas,
+            EditarMotocicletaUseCase editar) {
         this.registrar = registrar;
         this.permisos = permisos;
         this.consultarFiltradas = consultarFiltradas;
         this.editar = editar;
     }
 
-    public record NuevaFicha(@NotNull @Positive Long llegadaId,
-        @NotBlank @Size(max = 120) String marca,
-        @NotBlank @Size(max = 120) String modelo,
-        @NotBlank @Size(max = 120) String color,
-        @NotBlank @Size(max = 120) String chasisCompleto,
-        @NotBlank @Size(max = 120) String numeroMotor,
-        @NotBlank @Size(max = 120) String dua,
-        @NotBlank @Size(max = 120) String itemDua) {}
+    public record NuevaFicha(
+            @NotNull @Positive Long llegadaId,
+            @NotBlank @Size(max = 120) String marca,
+            @NotBlank @Size(max = 120) String modelo,
+            @NotBlank @Size(max = 120) String color,
+            @NotBlank @Size(max = 120) String chasisCompleto,
+            @NotBlank @Size(max = 120) String numeroMotor,
+            @NotBlank @Size(max = 120) String dua,
+            @NotBlank @Size(max = 120) String itemDua) {}
 
-    public record CambiosFicha(@NotBlank @Size(max = 120) String marca,
-        @NotBlank @Size(max = 120) String modelo,
-        @NotBlank @Size(max = 120) String color,
-        @NotBlank @Size(max = 120) String chasisCompleto,
-        @NotBlank @Size(max = 120) String numeroMotor,
-        @NotBlank @Size(max = 120) String dua,
-        @NotBlank @Size(max = 120) String itemDua) {}
+    public record CambiosFicha(
+            @NotBlank @Size(max = 120) String marca,
+            @NotBlank @Size(max = 120) String modelo,
+            @NotBlank @Size(max = 120) String color,
+            @NotBlank @Size(max = 120) String chasisCompleto,
+            @NotBlank @Size(max = 120) String numeroMotor,
+            @NotBlank @Size(max = 120) String dua,
+            @NotBlank @Size(max = 120) String itemDua) {}
 
     @PutMapping("/{id}")
     public Motocicleta actualizar(@PathVariable long id, @Valid @RequestBody CambiosFicha cambios,
-        Authentication actor) {
-        return editar.ejecutar(id, cambios.marca(), cambios.modelo(), cambios.color(),
-            cambios.chasisCompleto(), cambios.numeroMotor(), cambios.dua(), cambios.itemDua(), actor.getName());
+            Authentication actor) {
+        return editar.ejecutar(
+                id,
+                cambios.marca(), cambios.modelo(), cambios.color(),
+                cambios.chasisCompleto(), cambios.numeroMotor(), cambios.dua(), cambios.itemDua(),
+                actor.getName());
     }
 
     @PostMapping
     public ResponseEntity<Motocicleta> crear(@Valid @RequestBody NuevaFicha ficha,
-        Authentication authentication) {
-        Motocicleta guardada = registrar.ejecutar(ficha.llegadaId(), ficha.marca(), ficha.modelo(),
-            ficha.color(), ficha.chasisCompleto(), ficha.numeroMotor(), ficha.dua(),
-            ficha.itemDua(), authentication.getName());
+            Authentication authentication) {
+        Motocicleta guardada = registrar.ejecutar(
+                ficha.llegadaId(),
+                ficha.marca(), ficha.modelo(), ficha.color(),
+                ficha.chasisCompleto(), ficha.numeroMotor(), ficha.dua(), ficha.itemDua(),
+                authentication.getName());
         return ResponseEntity.created(URI.create("/api/v1/motocicletas/" + guardada.id()))
-            .body(guardada);
+                .body(guardada);
     }
 
     @GetMapping("/{id}")
@@ -87,18 +95,22 @@ public class MotocicletaController {
     }
 
     @GetMapping
-    public PaginaMotocicletas listar(@RequestParam(required = false) String marca,
-        @RequestParam(required = false) String modelo, @RequestParam(required = false) String color,
-        @RequestParam(required = false) String chasis,
-        @RequestParam(required = false) Long ubicacionId, @RequestParam(required = false) Long llegadaId,
-        @RequestParam(defaultValue = "0") int pagina, @RequestParam(defaultValue = "20") int tamano) {
-        return consultarFiltradas.consultar(marca, modelo, color, chasis, ubicacionId, llegadaId,
-            pagina, tamano);
+    public PaginaMotocicletas listar(
+            @RequestParam(required = false) String marca,
+            @RequestParam(required = false) String modelo,
+            @RequestParam(required = false) String color,
+            @RequestParam(required = false) String chasis,
+            @RequestParam(required = false) Long ubicacionId,
+            @RequestParam(required = false) Long llegadaId,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "20") int tamano) {
+        return consultarFiltradas.consultar(
+                marca, modelo, color, chasis, ubicacionId, llegadaId, pagina, tamano);
     }
 
     @ExceptionHandler(RegistrarMotocicletaUseCase.ChasisDuplicado.class)
     public ResponseEntity<Map<String, Object>> chasisDuplicado(
-        RegistrarMotocicletaUseCase.ChasisDuplicado ex, Authentication authentication) {
+            RegistrarMotocicletaUseCase.ChasisDuplicado ex, Authentication authentication) {
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("error", "El chasis completo ya está registrado.");
         respuesta.put("campo", "chasisCompleto");
@@ -111,12 +123,13 @@ public class MotocicletaController {
     public ResponseEntity<Map<String, Object>> invalidos(MethodArgumentNotValidException ex) {
         Map<String, String> errores = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(field ->
-            errores.putIfAbsent(field.getField(), mensaje(field.getField())));
+                errores.putIfAbsent(field.getField(), mensaje(field.getField())));
         return respuestaInvalida(errores);
     }
 
     @ExceptionHandler(RegistrarMotocicletaUseCase.DatosInvalidos.class)
-    public ResponseEntity<Map<String, Object>> invalidos(RegistrarMotocicletaUseCase.DatosInvalidos ex) {
+    public ResponseEntity<Map<String, Object>> invalidos(
+            RegistrarMotocicletaUseCase.DatosInvalidos ex) {
         return respuestaInvalida(ex.errores());
     }
 
@@ -126,22 +139,25 @@ public class MotocicletaController {
         while (causa != null) {
             if (causa instanceof JacksonException jackson) {
                 var campo = jackson.getPath().stream()
-                    .map(JacksonException.Reference::getPropertyName)
-                    .filter(nombre -> nombre != null && mensaje(nombre) != null)
-                    .findFirst();
-                if (campo.isPresent()) return respuestaInvalida(Map.of(campo.get(), mensaje(campo.get())));
+                        .map(JacksonException.Reference::getPropertyName)
+                        .filter(nombre -> nombre != null && mensaje(nombre) != null)
+                        .findFirst();
+                if (campo.isPresent())
+                    return respuestaInvalida(Map.of(campo.get(), mensaje(campo.get())));
             }
             causa = causa.getCause();
         }
         return ResponseEntity.badRequest().body(Map.of(
-            "error", "El contenido de la ficha no es JSON válido.",
-            "campos", java.util.List.of(), "errores", Map.of()));
+                "error", "El contenido de la ficha no es JSON válido.",
+                "campos", java.util.List.of(),
+                "errores", Map.of()));
     }
 
     private ResponseEntity<Map<String, Object>> respuestaInvalida(Map<String, String> errores) {
         return ResponseEntity.badRequest().body(Map.of(
-            "error", "Revisa los campos indicados antes de registrar la ficha.",
-            "campos", errores.keySet().stream().sorted().toList(), "errores", errores));
+                "error", "Revisa los campos indicados antes de registrar la ficha.",
+                "campos", errores.keySet().stream().sorted().toList(),
+                "errores", errores));
     }
 
     private String mensaje(String campo) {
@@ -158,10 +174,10 @@ public class MotocicletaController {
         };
     }
 
-
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> respuestaEstado(ResponseStatusException ex) {
         return ResponseEntity.status(ex.getStatusCode())
-            .body(Map.of("error", ex.getReason() == null ? "Solicitud inválida" : ex.getReason()));
+                .body(Map.of(
+                        "error", ex.getReason() == null ? "Solicitud inválida" : ex.getReason()));
     }
 }

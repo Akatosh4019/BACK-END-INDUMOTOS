@@ -30,28 +30,37 @@ public class GuiaLlegadaController {
     public GuiaLlegadaController(RegistrarGuiaLlegadaUseCase guias) { this.guias = guias; }
 
     @PostMapping(path = {"", "/con-guia"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<Llegada> registrar(@RequestParam String numeroGuia,
-        @RequestParam int cantidadDeclarada, @RequestParam int cantidadRecibida,
-        @RequestParam(required = false) String observacion,
-        @RequestParam("imagenes") List<MultipartFile> imagenes, Authentication authentication)
-        throws IOException {
+    public ResponseEntity<Llegada> registrar(
+            @RequestParam String numeroGuia,
+            @RequestParam int cantidadDeclarada,
+            @RequestParam int cantidadRecibida,
+            @RequestParam(required = false) String observacion,
+            @RequestParam("imagenes") List<MultipartFile> imagenes,
+            Authentication authentication) throws IOException {
         if (imagenes.size() < 1 || imagenes.size() > RegistrarGuiaLlegadaUseCase.MAX_IMAGENES)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Adjunta entre una y tres fotos de la guía.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Adjunta entre una y tres fotos de la guía.");
         for (MultipartFile imagen : imagenes) {
             if (imagen.isEmpty() || imagen.getSize() > RegistrarGuiaLlegadaUseCase.MAX_BYTES)
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cada foto debe pesar hasta 5 MB.");
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Cada foto debe pesar hasta 5 MB.");
         }
+
         List<RegistrarGuiaLlegadaUseCase.ImagenNueva> archivos = imagenes.stream().map(imagen -> {
             try {
-                return new RegistrarGuiaLlegadaUseCase.ImagenNueva(imagen.getOriginalFilename(),
-                    imagen.getContentType(), imagen.getBytes());
+                return new RegistrarGuiaLlegadaUseCase.ImagenNueva(
+                        imagen.getOriginalFilename(), imagen.getContentType(), imagen.getBytes());
             } catch (IOException ex) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo leer una foto de la guía.", ex);
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "No se pudo leer una foto de la guía.", ex);
             }
         }).toList();
-        Llegada llegada = guias.registrar(numeroGuia, authentication.getName(),
-            cantidadDeclarada, cantidadRecibida, observacion, archivos);
-        return ResponseEntity.created(URI.create("/api/v1/llegadas/" + llegada.id())).body(llegada);
+
+        Llegada llegada = guias.registrar(
+                numeroGuia, authentication.getName(),
+                cantidadDeclarada, cantidadRecibida, observacion, archivos);
+        return ResponseEntity.created(URI.create("/api/v1/llegadas/" + llegada.id()))
+                .body(llegada);
     }
 
     @GetMapping("/{llegadaId}/guias")
@@ -60,23 +69,26 @@ public class GuiaLlegadaController {
     }
 
     @GetMapping("/{llegadaId}/guias/{imagenId}")
-    public ResponseEntity<byte[]> imagen(@PathVariable long llegadaId, @PathVariable long imagenId) {
+    public ResponseEntity<byte[]> imagen(@PathVariable long llegadaId,
+            @PathVariable long imagenId) {
         RegistrarGuiaLlegadaUseCase.Imagen imagen = guias.consultar(llegadaId, imagenId);
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(imagen.tipoMime()))
-            .cacheControl(CacheControl.noStore()).body(imagen.contenido());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(imagen.tipoMime()))
+                .cacheControl(CacheControl.noStore())
+                .body(imagen.contenido());
     }
 
-
     @ExceptionHandler(RegistrarLlegadaUseCase.DatosInvalidos.class)
-    public ResponseEntity<Map<String, Object>> datosInvalidos(RegistrarLlegadaUseCase.DatosInvalidos ex) {
-        return ResponseEntity.badRequest().body(Map.of("error", "Revisa los datos de la llegada.",
-            "errores", ex.errores()));
+    public ResponseEntity<Map<String, Object>> datosInvalidos(
+            RegistrarLlegadaUseCase.DatosInvalidos ex) {
+        return ResponseEntity.badRequest().body(Map.of(
+                "error", "Revisa los datos de la llegada.",
+                "errores", ex.errores()));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> archivoInvalido(ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error",
-            ex.getReason() == null ? "Archivo inválido" : ex.getReason()));
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of(
+                "error", ex.getReason() == null ? "Archivo inválido" : ex.getReason()));
     }
-
 }

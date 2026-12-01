@@ -4,7 +4,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import pe.indumotos.llegadas.application.port.in.RegistrarGuiaLlegadaUseCase.ImagenNueva;
 
-/** Caso de uso: retirar una guía por error (papelera de 30 días), restaurarla o corregir sus fotos. */
+/**
+ * Caso de uso: retirar una guía por error (papelera de 30 días), restaurarla o corregir sus fotos.
+ */
 public interface CorregirLlegadaUseCase {
     record EnPapelera(long id, String numeroGuia, OffsetDateTime eliminadoEn,
         String eliminadoPor, String motivo, OffsetDateTime venceEn) {}
@@ -24,6 +26,9 @@ public interface CorregirLlegadaUseCase {
 
     List<RetiroHistorico> retiros(int pagina);
 
-    /** Borra las fotos de las guías que pasaron los 30 días en papelera; devuelve cuántas guías limpió. */
+    /**
+     * Borra las fotos de las guías que pasaron los 30 días en papelera; devuelve cuántas guías
+     * limpió.
+     */
     int purgarVencidas();
 }

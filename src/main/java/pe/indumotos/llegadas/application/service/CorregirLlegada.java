@@ -29,8 +29,10 @@ public class CorregirLlegada implements CorregirLlegadaUseCase {
             throw ReglaNegocioException.invalido("Explica el motivo en 10 a 500 caracteres.");
         String numero = bloquearPendiente(id);
         if (guias.tieneDependencias(id))
-            throw ReglaNegocioException.conflicto("Esta guía tiene motos o borradores vinculados y no se puede retirar.");
-        if (guias.retirar(id, motivo.trim(), usuario) != 1) throw ReglaNegocioException.conflicto("La guía ya fue retirada.");
+            throw ReglaNegocioException.conflicto(
+                    "Esta guía tiene motos o borradores vinculados y no se puede retirar.");
+        if (guias.retirar(id, motivo.trim(), usuario) != 1)
+            throw ReglaNegocioException.conflicto("La guía ya fue retirada.");
         guias.registrarEvento(id, numero, "RETIRADA", usuario, motivo.trim());
     }
 
@@ -40,29 +42,41 @@ public class CorregirLlegada implements CorregirLlegadaUseCase {
         var guia = guias.bloquear(id);
         if (guia == null) throw ReglaNegocioException.noEncontrado("Guía no encontrada.");
         OffsetDateTime eliminado = guia.eliminadoEn();
-        if (eliminado == null) throw ReglaNegocioException.conflicto("La guía no está en papelera.");
+        if (eliminado == null)
+            throw ReglaNegocioException.conflicto("La guía no está en papelera.");
         if (!eliminado.plusDays(DIAS_PAPELERA).isAfter(OffsetDateTime.now()))
             throw ReglaNegocioException.conflicto("La guía superó los 30 días de recuperación.");
         if (guias.restaurar(id, guia.numeroGuia()) != 1)
-            throw ReglaNegocioException.conflicto("Ya existe una guía activa con ese número. Resuelve el duplicado antes de restaurar.");
+            throw ReglaNegocioException.conflicto(
+                    "Ya existe una guía activa con ese número. " +
+                    "Resuelve el duplicado antes de restaurar.");
         guias.registrarEvento(id, guia.numeroGuia(), "RESTAURADA", usuario, null);
     }
 
     @Override
     @Transactional
     public void reemplazarFotos(long id, List<ImagenNueva> fotos, String usuario) {
-        if (fotos == null || fotos.isEmpty() || fotos.size() > RegistrarGuiaLlegadaUseCase.MAX_IMAGENES)
+        if (fotos == null || fotos.isEmpty()
+                || fotos.size() > RegistrarGuiaLlegadaUseCase.MAX_IMAGENES)
             throw ReglaNegocioException.invalido("Adjunta entre una y tres fotos de la guía.");
         for (var foto : fotos) FotoGuia.validar(foto.tipoMime(), foto.contenido());
         String numero = bloquearPendiente(id);
         if (guias.tieneDependencias(id))
-            throw ReglaNegocioException.conflicto("La guía ya tiene trabajo de inventario; resuélvelo antes de cambiar sus fotos.");
+            throw ReglaNegocioException.conflicto(
+                    "La guía ya tiene trabajo de inventario; " +
+                    "resuélvelo antes de cambiar sus fotos.");
         guias.quitarFotos(id);
         for (int i = 0; i < fotos.size(); i++) {
             var foto = fotos.get(i);
-            guias.agregarFoto(id, i + 1, FotoGuia.nombreSeguro(foto.nombreArchivo(), foto.tipoMime(), i + 1), foto.tipoMime(), foto.contenido());
+            guias.agregarFoto(
+                    id,
+                    i + 1,
+                    FotoGuia.nombreSeguro(foto.nombreArchivo(), foto.tipoMime(), i + 1),
+                    foto.tipoMime(),
+                    foto.contenido());
         }
-        guias.registrarEvento(id, numero, "FOTOS_REEMPLAZADAS", usuario, "Fotos corregidas: " + fotos.size());
+        guias.registrarEvento(
+                id, numero, "FOTOS_REEMPLAZADAS", usuario, "Fotos corregidas: " + fotos.size());
     }
 
     @Override
@@ -77,7 +91,8 @@ public class CorregirLlegada implements CorregirLlegadaUseCase {
 
     @Override
     public List<RetiroHistorico> retiros(int pagina) {
-        if (pagina < 0 || pagina > 100000) throw ReglaNegocioException.invalido("Página no válida.");
+        if (pagina < 0 || pagina > 100000)
+            throw ReglaNegocioException.invalido("Página no válida.");
         return guias.retiros(TAMANO, pagina * TAMANO);
     }
 
@@ -87,15 +102,18 @@ public class CorregirLlegada implements CorregirLlegadaUseCase {
         var vencidas = guias.bloquearVencidasConFotos();
         for (var guia : vencidas) {
             guias.quitarFotos(guia.id());
-            guias.registrarEvento(guia.id(), guia.numeroGuia(), "FOTOS_PURGADAS", null,
-                "Finalizó el plazo de recuperación de 30 días.");
+            guias.registrarEvento(
+                    guia.id(), guia.numeroGuia(), "FOTOS_PURGADAS", null,
+                    "Finalizó el plazo de recuperación de 30 días.");
         }
         return vencidas.size();
     }
 
     private String bloquearPendiente(long id) {
         String numero = guias.bloquearPendiente(id);
-        if (numero == null) throw ReglaNegocioException.conflicto("Solo se puede corregir una guía activa y pendiente.");
+        if (numero == null)
+            throw ReglaNegocioException.conflicto(
+                    "Solo se puede corregir una guía activa y pendiente.");
         return numero;
     }
 }

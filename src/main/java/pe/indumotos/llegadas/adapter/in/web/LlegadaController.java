@@ -34,24 +34,27 @@ public class LlegadaController {
     }
 
     @GetMapping("/pagina")
-    public RegistrarLlegadaUseCase.PaginaLlegadas listar(@RequestParam(defaultValue="") String numeroGuia,
-        @RequestParam(defaultValue="0") int pagina,
-        @RequestParam(defaultValue="") String estado,
-        @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate fecha,
-        @RequestParam(required=false) Integer cantidad,
-        @RequestParam(defaultValue="") String receptor) {
+    public RegistrarLlegadaUseCase.PaginaLlegadas listar(
+            @RequestParam(defaultValue = "") String numeroGuia,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "") String estado,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) Integer cantidad,
+            @RequestParam(defaultValue = "") String receptor) {
         return registrar.listar(numeroGuia, pagina, estado, fecha, cantidad, receptor);
     }
 
     @ExceptionHandler(RegistrarLlegadaUseCase.DatosInvalidos.class)
-    public ResponseEntity<Map<String, Object>> invalidos(RegistrarLlegadaUseCase.DatosInvalidos ex) {
+    public ResponseEntity<Map<String, Object>> invalidos(
+            RegistrarLlegadaUseCase.DatosInvalidos ex) {
         return respuestaInvalida(ex.errores());
     }
 
     private ResponseEntity<Map<String, Object>> respuestaInvalida(Map<String, String> errores) {
         return ResponseEntity.badRequest().body(Map.of(
-            "error", "Revisa los campos indicados antes de registrar la llegada.",
-            "campos", errores.keySet().stream().sorted().toList(), "errores", errores));
+                "error", "Revisa los campos indicados antes de registrar la llegada.",
+                "campos", errores.keySet().stream().sorted().toList(),
+                "errores", errores));
     }
-
 }

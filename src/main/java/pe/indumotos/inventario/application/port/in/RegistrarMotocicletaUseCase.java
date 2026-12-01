@@ -29,7 +29,8 @@ public interface RegistrarMotocicletaUseCase {
         public Map<String, String> errores() { return errores; }
     }
 
-    Motocicleta ejecutar(long llegadaId, String marca, String modelo, String color, String chasisCompleto,
+    Motocicleta ejecutar(long llegadaId, String marca, String modelo, String color,
+            String chasisCompleto,
                          String numeroMotor, String dua, String itemDua, String creadorUsuario);
 
     Motocicleta consultar(long id);

@@ -17,7 +17,9 @@ public record MotocicletaResumen(long id, String marca, String modelo, String co
         this(id, marca, modelo, color, chasisVista, llegadaId, numeroGuia, null, null, false);
     }
 
-    /** Copia del resumen con el estado y la ubicación derivados por el servicio de disponibilidad. */
+    /**
+     * Copia del resumen con el estado y la ubicación derivados por el servicio de disponibilidad.
+     */
     public MotocicletaResumen conEstado(String ubicacion, String estado, boolean puedeOfrecerse) {
         return new MotocicletaResumen(id, marca, modelo, color, chasisVista, llegadaId, numeroGuia,
             ubicacion, estado, puedeOfrecerse);

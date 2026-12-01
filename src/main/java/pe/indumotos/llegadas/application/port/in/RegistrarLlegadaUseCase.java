@@ -19,9 +19,11 @@ public interface RegistrarLlegadaUseCase {
         public Map<String, String> errores() { return errores; }
     }
 
-    record PaginaLlegadas(List<Llegada> items, int pagina, int tamano, long totalElementos, long totalPaginas) {}
+    record PaginaLlegadas(List<Llegada> items, int pagina, int tamano, long totalElementos,
+            long totalPaginas) {}
 
-    Llegada ejecutar(String numeroGuia, String receptorUsuario, int cantidadDeclarada, int cantidadRecibida,
+    Llegada ejecutar(String numeroGuia, String receptorUsuario, int cantidadDeclarada,
+            int cantidadRecibida,
                      String observacion);
 
     Llegada consultar(long id);
@@ -32,5 +34,6 @@ public interface RegistrarLlegadaUseCase {
 
     PaginaLlegadas listar(String numeroGuia, int pagina, String estado);
 
-    PaginaLlegadas listar(String numeroGuia, int pagina, String estado, LocalDate fecha, Integer cantidad, String receptor);
+    PaginaLlegadas listar(String numeroGuia, int pagina, String estado, LocalDate fecha,
+            Integer cantidad, String receptor);
 }

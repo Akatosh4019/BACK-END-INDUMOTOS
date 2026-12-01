@@ -24,6 +24,9 @@ public interface RegistroGuiaRepository {
     /** El chasis ya está en una ficha o en otro borrador de la guía. */
     boolean chasisEnUso(long llegadaId, int posicion, String chasis);
 
+    /** El motor ya está en una ficha o en otro borrador de la misma guía. */
+    boolean motorEnUso(long llegadaId, int posicion, String numeroMotor);
+
     /** Agrega el modelo y la combinación al catálogo si no existían. */
     void asegurarCatalogo(String marca, String modelo, String color, String usuario);
 

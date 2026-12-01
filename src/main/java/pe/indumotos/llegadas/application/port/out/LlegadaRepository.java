@@ -19,7 +19,8 @@ public interface LlegadaRepository {
     List<Llegada> buscarPorGuia(String numeroGuia);
     List<Llegada> listar(String numeroGuia, int limite, long desplazamiento);
     long contar(String numeroGuia);
-    List<Llegada> listarPorEstado(String numeroGuia, String estado, int limite, long desplazamiento);
+    List<Llegada> listarPorEstado(String numeroGuia, String estado, int limite,
+            long desplazamiento);
     long contarPorEstado(String numeroGuia, String estado);
     List<Llegada> listarFiltradas(String numeroGuia, String estado, LocalDate fecha,
         Integer cantidad, String receptor, int limite, long desplazamiento);

@@ -7,7 +7,8 @@ import pe.indumotos.inventario.application.port.out.PreparacionRepository;
 import pe.indumotos.inventario.domain.EtapaPreparacion;
 
 /**
- * Preparación física de cada moto (en caja, en espera, en ensamblaje, armada). Es un dato de la moto,
+ * Preparación física de cada moto (en caja, en espera, en ensamblaje, armada). Es un dato de la
+ * moto,
  * no de una solicitud: fuente única en preparacion_motocicleta_evento (V45).
  *
  * <p>La escriben las Solicitudes de ensamblaje (al atenderse, sus motos quedan armadas) y las
@@ -32,7 +33,8 @@ public class PreparacionMotos implements PreparacionMotosUseCase {
     public int registrarVarias(List<Long> motoIds, String etapa, String motivo, String usuario) {
         validar(etapa);
         int cambiadas = 0;
-        for (Long motoId : motoIds) cambiadas += eventos.registrarSiCambia(motoId, etapa, motivo, usuario);
+        for (Long motoId : motoIds)
+            cambiadas += eventos.registrarSiCambia(motoId, etapa, motivo, usuario);
         return cambiadas;
     }
 }

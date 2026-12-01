@@ -28,8 +28,8 @@ public class EditarMotocicleta implements EditarMotocicletaUseCase {
 
     @Override
     @Transactional
-    public Motocicleta ejecutar(long id, String marca, String modelo, String color, String chasisCompleto,
-                                String numeroMotor, String dua, String itemDua, String actor) {
+    public Motocicleta ejecutar(long id, String marca, String modelo, String color,
+            String chasisCompleto, String numeroMotor, String dua, String itemDua, String actor) {
         // El contexto dura solo esta transacción; el disparador lo añade a la bitácora.
         auditoria.registrarActor(actor);
         return ejecutar(id, marca, modelo, color, chasisCompleto, numeroMotor, dua, itemDua);
@@ -37,7 +37,7 @@ public class EditarMotocicleta implements EditarMotocicletaUseCase {
 
     @Override
     public Motocicleta ejecutar(long id, String marca, String modelo, String color,
-        String chasisCompleto, String numeroMotor, String dua, String itemDua) {
+            String chasisCompleto, String numeroMotor, String dua, String itemDua) {
         var actual = repository.buscarPorId(id);
         Map<String, String> errores = new LinkedHashMap<>();
         obligatorio(errores, "marca", marca);
@@ -49,15 +49,27 @@ public class EditarMotocicleta implements EditarMotocicletaUseCase {
         obligatorio(errores, "itemDua", itemDua);
         if (!errores.isEmpty()) throw new RegistrarMotocicletaUseCase.DatosInvalidos(errores);
         String chasis = chasisCompleto.trim();
-        repository.buscarIdPorChasis(chasis).filter(otroId -> otroId != id)
-            .ifPresent(otroId -> { throw new RegistrarMotocicletaUseCase.ChasisDuplicado(otroId); });
+        repository.buscarIdPorChasis(chasis)
+                .filter(otroId -> otroId != id)
+                .ifPresent(otroId -> {
+                    throw new RegistrarMotocicletaUseCase.ChasisDuplicado(otroId);
+                });
+
+        if (repository.buscarIdPorMotor(numeroMotor.trim()).filter(otroId -> otroId != id).isPresent()) {
+            throw new RegistrarMotocicletaUseCase.DatosInvalidos(
+                    Map.of("numeroMotor", "Este número de motor ya está registrado en otra moto."));
+        }
         boolean conservaCombinacion = actual.marca().equalsIgnoreCase(marca.trim())
-            && actual.modelo().equalsIgnoreCase(modelo.trim()) && actual.color().equalsIgnoreCase(color.trim());
-        if (!conservaCombinacion && !repository.combinacionRegistrada(marca.trim(), modelo.trim(), color.trim()))
+                && actual.modelo().equalsIgnoreCase(modelo.trim())
+                && actual.color().equalsIgnoreCase(color.trim());
+        if (!conservaCombinacion
+                && !repository.combinacionRegistrada(marca.trim(), modelo.trim(), color.trim()))
             throw new RegistrarMotocicletaUseCase.DatosInvalidos(Map.of(
-                "modelo", "Selecciona una combinación registrada en el catálogo."));
-        return repository.actualizar(id, marca.trim(), modelo.trim(), color.trim(),
-            chasis, numeroMotor.trim(), dua.trim(), itemDua.trim());
+                    "modelo", "Selecciona una combinación registrada en el catálogo."));
+
+        return repository.actualizar(
+                id, marca.trim(), modelo.trim(), color.trim(),
+                chasis, numeroMotor.trim(), dua.trim(), itemDua.trim());
     }
 
     private void obligatorio(Map<String, String> errores, String campo, String valor) {

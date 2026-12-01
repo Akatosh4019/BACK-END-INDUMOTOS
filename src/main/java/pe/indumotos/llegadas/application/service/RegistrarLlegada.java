@@ -20,7 +20,7 @@ public class RegistrarLlegada implements RegistrarLlegadaUseCase {
 
     @Override
     public Llegada ejecutar(String numeroGuia, String receptorUsuario, int cantidadDeclarada,
-        int cantidadRecibida, String observacion) {
+            int cantidadRecibida, String observacion) {
         Map<String, String> errores = new LinkedHashMap<>();
         if (numeroGuia == null || numeroGuia.isBlank())
             errores.put("numeroGuia", "Ingresa el número de guía.");
@@ -31,8 +31,12 @@ public class RegistrarLlegada implements RegistrarLlegadaUseCase {
         if (cantidadRecibida <= 0)
             errores.put("cantidadRecibida", "Ingresa una cantidad recibida mayor que cero.");
         if (!errores.isEmpty()) throw new DatosInvalidos(errores);
-        return repository.guardar(numeroGuia.trim(), receptorUsuario, cantidadDeclarada,
-            cantidadRecibida, observacion == null || observacion.isBlank() ? null : observacion.trim());
+        return repository.guardar(
+                numeroGuia.trim(),
+                receptorUsuario,
+                cantidadDeclarada,
+                cantidadRecibida,
+                observacion == null || observacion.isBlank() ? null : observacion.trim());
     }
 
     @Override
@@ -59,24 +63,34 @@ public class RegistrarLlegada implements RegistrarLlegadaUseCase {
 
     @Override
     public PaginaLlegadas listar(String numeroGuia, int pagina, String estado,
-        LocalDate fecha, Integer cantidad, String receptor) {
+            LocalDate fecha, Integer cantidad, String receptor) {
         String filtro = numeroGuia == null ? "" : numeroGuia.trim();
         String usuario = receptor == null ? "" : receptor.trim();
         if (filtro.length() > 120 || pagina < 0 || (long) pagina * 10 > Integer.MAX_VALUE)
             throw ReglaNegocioException.invalido("Filtro o página no válidos");
         if (usuario.length() > 120 || (cantidad != null && cantidad <= 0))
             throw ReglaNegocioException.invalido("Responsable o cantidad no válidos");
-        String estadoSeguro = estado == null ? "" : estado.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!estadoSeguro.isEmpty() && !estadoSeguro.equals("PENDIENTE") && !estadoSeguro.equals("CONFIRMADA"))
+        String estadoSeguro = estado == null
+                ? ""
+                : estado.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!estadoSeguro.isEmpty() && !estadoSeguro.equals("PENDIENTE")
+                && !estadoSeguro.equals("CONFIRMADA"))
             throw ReglaNegocioException.invalido("Estado de guía no válido");
         boolean filtrosAdicionales = fecha != null || cantidad != null || !usuario.isEmpty();
-        long total = filtrosAdicionales ? repository.contarFiltradas(filtro, estadoSeguro, fecha, cantidad, usuario)
-            : estadoSeguro.isEmpty() ? repository.contar(filtro) : repository.contarPorEstado(filtro, estadoSeguro);
+
+        long total = filtrosAdicionales
+                ? repository.contarFiltradas(filtro, estadoSeguro, fecha, cantidad, usuario)
+                : estadoSeguro.isEmpty()
+                        ? repository.contar(filtro)
+                        : repository.contarPorEstado(filtro, estadoSeguro);
+
         List<Llegada> items = filtrosAdicionales
-            ? repository.listarFiltradas(filtro, estadoSeguro, fecha, cantidad, usuario, 10, (long) pagina * 10)
-            : estadoSeguro.isEmpty() ? repository.listar(filtro, 10, (long) pagina * 10)
-            : repository.listarPorEstado(filtro, estadoSeguro, 10, (long) pagina * 10);
-        return new PaginaLlegadas(items,
-            pagina, 10, total, (total + 9) / 10);
+                ? repository.listarFiltradas(
+                        filtro, estadoSeguro, fecha, cantidad, usuario, 10, (long) pagina * 10)
+                : estadoSeguro.isEmpty()
+                        ? repository.listar(filtro, 10, (long) pagina * 10)
+                        : repository.listarPorEstado(filtro, estadoSeguro, 10, (long) pagina * 10);
+
+        return new PaginaLlegadas(items, pagina, 10, total, (total + 9) / 10);
     }
 }

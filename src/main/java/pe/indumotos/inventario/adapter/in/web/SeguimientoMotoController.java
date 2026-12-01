@@ -24,33 +24,44 @@ public class SeguimientoMotoController {
 
     private final ConsultarMotocicletasFiltradasUseCase inventario;
 
-    public SeguimientoMotoController(RecorridoMotocicletaUseCase recorrido, DisponibilidadUseCase disponibilidad,
-        ConsultarMotocicletasFiltradasUseCase inventario) {
-        this.recorrido = recorrido; this.disponibilidad = disponibilidad;
+    public SeguimientoMotoController(RecorridoMotocicletaUseCase recorrido,
+            DisponibilidadUseCase disponibilidad,
+            ConsultarMotocicletasFiltradasUseCase inventario) {
+        this.recorrido = recorrido;
+        this.disponibilidad = disponibilidad;
         this.inventario = inventario;
     }
 
     public record EstadoResumen(long id, String estado, boolean puedeOfrecerse) {}
 
-    public record Candidata(long id, String marca, String modelo, String color, String chasisVista) {}
+    public record Candidata(
+            long id, String marca, String modelo, String color, String chasisVista) {}
 
     @GetMapping("/motocicletas/recorridos")
     public List<Candidata> buscar(@RequestParam String chasis) {
         if (chasis.isBlank() || chasis.length() > 120)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica un chasis válido");
-        return inventario.consultar(null, null, null, chasis, null, null, 0, 10).items().stream()
-            .map(moto -> new Candidata(moto.id(), moto.marca(), moto.modelo(), moto.color(), moto.chasisVista()))
-            .toList();
+        return inventario.consultar(null, null, null, chasis, null, null, 0, 10)
+                .items()
+                .stream()
+                .map(moto -> new Candidata(
+                        moto.id(), moto.marca(), moto.modelo(), moto.color(), moto.chasisVista()))
+                .toList();
     }
 
     @GetMapping("/motocicletas/{id}/recorrido")
-    public RecorridoMotocicletaUseCase.Recorrido recorrido(@PathVariable long id) { return recorrido.consultar(id); }
+    public RecorridoMotocicletaUseCase.Recorrido recorrido(@PathVariable long id) {
+        return recorrido.consultar(id);
+    }
 
-    /** Estado de disponibilidad de las motos que se ven en una página del inventario (máximo 50). */
+    /**
+     * Estado de disponibilidad de las motos que se ven en una página del inventario (máximo 50).
+     */
     @GetMapping("/disponibilidad/estados")
     public List<EstadoResumen> estados(@RequestParam List<Long> ids) {
         if (ids.isEmpty() || ids.size() > 50)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Envía entre 1 y 50 motocicletas");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Envía entre 1 y 50 motocicletas");
         return ids.stream().distinct().map(id -> {
             var unidad = disponibilidad.consultar(id);
             return new EstadoResumen(unidad.id(), unidad.estado(), unidad.puedeOfrecerse());
@@ -59,7 +70,8 @@ public class SeguimientoMotoController {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> error(ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error",
-            ex.getReason() == null ? "No se pudo completar la operación" : ex.getReason()));
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of(
+                "error",
+                ex.getReason() == null ? "No se pudo completar la operación" : ex.getReason()));
     }
 }

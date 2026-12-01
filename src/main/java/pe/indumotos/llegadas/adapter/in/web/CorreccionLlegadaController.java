@@ -25,7 +25,7 @@ public class CorreccionLlegadaController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> retirar(@PathVariable long id, @RequestBody Motivo datos,
-        Authentication usuario) {
+            Authentication usuario) {
         correcciones.retirar(id, datos == null ? null : datos.motivo(), usuario.getName());
         return ResponseEntity.noContent().build();
     }
@@ -34,7 +34,8 @@ public class CorreccionLlegadaController {
     public List<CorregirLlegadaUseCase.EnPapelera> papelera() { return correcciones.papelera(); }
 
     @GetMapping("/retiros")
-    public List<CorregirLlegadaUseCase.RetiroHistorico> retiros(@RequestParam(defaultValue="0") int pagina) {
+    public List<CorregirLlegadaUseCase.RetiroHistorico> retiros(
+            @RequestParam(defaultValue = "0") int pagina) {
         return correcciones.retiros(pagina);
     }
 
@@ -49,20 +50,22 @@ public class CorreccionLlegadaController {
         return correcciones.historial(id);
     }
 
-    @PutMapping(path="/{id}/guias", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PutMapping(path = "/{id}/guias", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Void> reemplazar(@PathVariable long id,
-        @RequestParam("imagenes") List<MultipartFile> imagenes, Authentication usuario) throws IOException {
+            @RequestParam("imagenes") List<MultipartFile> imagenes,
+            Authentication usuario) throws IOException {
         if (imagenes.size() < 1 || imagenes.size() > RegistrarGuiaLlegadaUseCase.MAX_IMAGENES)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Adjunta entre una y tres fotos.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Adjunta entre una y tres fotos.");
         var fotos = new java.util.ArrayList<RegistrarGuiaLlegadaUseCase.ImagenNueva>();
         for (var imagen : imagenes) {
             if (imagen.isEmpty() || imagen.getSize() > RegistrarGuiaLlegadaUseCase.MAX_BYTES)
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cada foto debe pesar hasta 5 MB.");
-            fotos.add(new RegistrarGuiaLlegadaUseCase.ImagenNueva(imagen.getOriginalFilename(),
-                imagen.getContentType(), imagen.getBytes()));
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Cada foto debe pesar hasta 5 MB.");
+            fotos.add(new RegistrarGuiaLlegadaUseCase.ImagenNueva(
+                    imagen.getOriginalFilename(), imagen.getContentType(), imagen.getBytes()));
         }
         correcciones.reemplazarFotos(id, fotos, usuario.getName());
         return ResponseEntity.noContent().build();
     }
-
 }

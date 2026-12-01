@@ -19,5 +19,4 @@ public class LlegadaDetalleController {
     public ConsultarDetalleLlegadaUseCase.Detalle consultar(@PathVariable long id) {
         return detalle.consultar(id);
     }
-
 }

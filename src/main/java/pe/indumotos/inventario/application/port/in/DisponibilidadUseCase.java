@@ -26,7 +26,10 @@ public interface DisponibilidadUseCase {
 
     Unidad consultar(long id);
 
-    /** Estado de varias motos con una sola consulta, en el mismo orden; las que no existen se omiten. */
+    /**
+     * Estado de varias motos con una sola consulta, en el mismo orden; las que no existen se
+     * omiten.
+     */
     List<Unidad> consultarVarias(List<Long> ids);
 
     List<Evento> historial(long id);

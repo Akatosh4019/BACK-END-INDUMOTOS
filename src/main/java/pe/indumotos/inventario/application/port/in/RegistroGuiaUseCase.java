@@ -2,7 +2,10 @@ package pe.indumotos.inventario.application.port.in;
 
 import java.util.List;
 
-/** Caso de uso: registrar por bloques las motos de una guía y finalizarla en el almacén que la recibió. */
+/**
+ * Caso de uso: registrar por bloques las motos de una guía y finalizarla en el almacén que la
+ * recibió.
+ */
 public interface RegistroGuiaUseCase {
     record Borrador(int posicion, String marca, String modelo, String color,
         String chasisCompleto, String numeroMotor, String dua, String itemDua) {}

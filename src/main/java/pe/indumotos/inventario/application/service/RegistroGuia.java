@@ -24,13 +24,30 @@ public class RegistroGuia implements RegistroGuiaUseCase {
     public Estado consultar(long id) {
         Integer recibidas = guias.recibidas(id);
         if (recibidas == null) throw ReglaNegocioException.noEncontrado("Guía no encontrada.");
-        return new Estado(guias.terminada(id), recibidas, guias.registradas(id), guias.borradores(id));
+        boolean terminado = guias.terminada(id);
+        int registradas = guias.registradas(id);
+        var borradores = guias.borradores(id);
+        return new Estado(terminado, recibidas, registradas, borradores, version(terminado, recibidas, registradas, borradores));
+    }
+
+    /** Huella SHA-256 del estado: igual mientras nadie guarde ni finalice la guía. */
+    static String version(boolean terminado, int recibidas, int registradas, java.util.List<Borrador> borradores) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            String texto = terminado + "|" + recibidas + "|" + registradas + "|" + borradores;
+            return java.util.HexFormat.of().formatHex(digest.digest(texto.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Override
     @Transactional
-    public Estado guardar(long id, int posicion, Borrador b, String usuario) {
+    public Estado guardar(long id, int posicion, Borrador b, String usuario, String versionEsperada) {
         int recibidas = bloquear(id);
+        // Con la guía bloqueada, se comprueba que nadie la cambió desde que este dispositivo la vio.
+        if (versionEsperada != null && !versionEsperada.equals(consultar(id).version()))
+            throw ReglaNegocioException.conflicto("La guía cambió en otro dispositivo. Revisa los borradores antes de volver a guardar.");
         if (guias.terminada(id)) throw ReglaNegocioException.conflicto("Esta guía ya está terminada.");
         int registradas = guias.registradas(id);
         if (posicion < 1 || posicion > recibidas - registradas || b == null)

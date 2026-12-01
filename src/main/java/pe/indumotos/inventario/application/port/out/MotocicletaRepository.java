@@ -12,6 +12,8 @@ public interface MotocicletaRepository {
     boolean registroTerminado(long llegadaId);
     boolean combinacionRegistrada(String marca, String modelo, String color);
     Optional<Long> buscarIdPorChasis(String chasisCompleto);
+    /** Moto que ya tiene ese número de motor (sin distinguir mayúsculas ni espacios). */
+    Optional<Long> buscarIdPorMotor(String numeroMotor);
     Motocicleta guardar(long llegadaId, String marca, String modelo, String color,
         String chasisCompleto, String numeroMotor, String dua, String itemDua,
         String creadorUsuario);

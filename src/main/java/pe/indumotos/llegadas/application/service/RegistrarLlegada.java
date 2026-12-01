@@ -22,8 +22,11 @@ public class RegistrarLlegada implements RegistrarLlegadaUseCase {
     public Llegada ejecutar(String numeroGuia, String receptorUsuario, int cantidadDeclarada,
         int cantidadRecibida, String observacion) {
         Map<String, String> errores = new LinkedHashMap<>();
+        String guia = pe.indumotos.llegadas.domain.NumeroGuiaSunat.normalizar(numeroGuia);
         if (numeroGuia == null || numeroGuia.isBlank())
             errores.put("numeroGuia", "Ingresa el número de guía.");
+        else if (guia == null)
+            errores.put("numeroGuia", pe.indumotos.llegadas.domain.NumeroGuiaSunat.MENSAJE);
         if (receptorUsuario == null || receptorUsuario.isBlank())
             errores.put("usuarioReceptor", "Inicia sesión para registrar la llegada.");
         if (cantidadDeclarada <= 0)
@@ -31,7 +34,7 @@ public class RegistrarLlegada implements RegistrarLlegadaUseCase {
         if (cantidadRecibida <= 0)
             errores.put("cantidadRecibida", "Ingresa una cantidad recibida mayor que cero.");
         if (!errores.isEmpty()) throw new DatosInvalidos(errores);
-        return repository.guardar(numeroGuia.trim(), receptorUsuario, cantidadDeclarada,
+        return repository.guardar(guia, receptorUsuario, cantidadDeclarada,
             cantidadRecibida, observacion == null || observacion.isBlank() ? null : observacion.trim());
     }
 

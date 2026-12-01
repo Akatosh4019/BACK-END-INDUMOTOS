@@ -62,6 +62,8 @@ public class RegistroGuia implements RegistroGuiaUseCase {
             throw ReglaNegocioException.invalido("Esta combinación está inactiva. Solicita su revisión al responsable del catálogo.");
         if (guias.chasisEnUso(id, posicion, b.chasisCompleto().trim()))
             throw ReglaNegocioException.conflicto("El chasis ya figura en otra ficha o borrador.");
+        if (guias.motorEnUso(id, posicion, b.numeroMotor().trim()))
+            throw ReglaNegocioException.invalido("El número de motor ya figura en otra ficha o borrador.");
         // Guardar confirma los datos leídos en la guía; no se crea inventario hasta finalizarla.
         guias.asegurarCatalogo(marca, modelo, color, usuario);
         guias.guardarBorrador(id, new Borrador(posicion, marca, modelo, color, b.chasisCompleto().trim(),

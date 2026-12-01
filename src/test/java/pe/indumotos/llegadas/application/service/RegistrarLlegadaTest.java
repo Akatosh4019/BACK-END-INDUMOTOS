@@ -30,9 +30,19 @@ class RegistrarLlegadaTest {
     }
 
     @Test
-    void conservaCasoValidoYNormalizaObservacionOpcional() {
-        servicio.ejecutar(" GR-PRUEBA-001 ", "almacen", 2, 1, " ");
-        verify(repository).guardar("GR-PRUEBA-001", "almacen", 2, 1, null);
+    void normalizaLaGuiaSunatYLaObservacionOpcional() {
+        servicio.ejecutar(" t001-12345 ", "almacen", 2, 1, " ");
+        verify(repository).guardar("T001-00012345", "almacen", 2, 1, null);
+    }
+
+    @Test
+    void rechazaGuiasSinFormatoSunatSinPersistir() {
+        for (String guia : new String[] {"GR-PRUEBA-001", "T01-123", "T001-", "T001-000000000", "T001-0", "T001 123"}) {
+            var error = assertThrows(RegistrarLlegada.DatosInvalidos.class,
+                () -> servicio.ejecutar(guia, "almacen", 2, 2, null), guia);
+            assertEquals(pe.indumotos.llegadas.domain.NumeroGuiaSunat.MENSAJE, error.errores().get("numeroGuia"));
+        }
+        verifyNoInteractions(repository);
     }
 
     @Test

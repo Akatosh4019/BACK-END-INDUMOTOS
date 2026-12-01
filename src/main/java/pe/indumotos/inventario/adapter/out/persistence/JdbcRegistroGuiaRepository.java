@@ -67,6 +67,15 @@ public class JdbcRegistroGuiaRepository implements RegistroGuiaRepository {
     }
 
     @Override
+    public boolean motorEnUso(long llegadaId, int posicion, String motor) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM motocicleta WHERE upper(btrim(numero_motor))=upper(btrim(?)))", Boolean.class, motor))
+            || Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM borrador_motocicleta WHERE id_llegada=? AND posicion<>? " +
+                "AND upper(btrim(numero_motor))=upper(btrim(?)))", Boolean.class, llegadaId, posicion, motor));
+    }
+
+    @Override
     public void asegurarCatalogo(String marca, String modelo, String color, String usuario) {
         jdbc.update("INSERT INTO catalogo_modelo(marca,modelo) VALUES (?,?) ON CONFLICT DO NOTHING", marca, modelo);
         jdbc.update("INSERT INTO catalogo_motocicleta(marca,modelo,color,id_creador) SELECT ?,?,?,id_usuario FROM usuario " +

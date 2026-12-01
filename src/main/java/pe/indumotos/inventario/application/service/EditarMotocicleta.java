@@ -51,6 +51,9 @@ public class EditarMotocicleta implements EditarMotocicletaUseCase {
         String chasis = chasisCompleto.trim();
         repository.buscarIdPorChasis(chasis).filter(otroId -> otroId != id)
             .ifPresent(otroId -> { throw new RegistrarMotocicletaUseCase.ChasisDuplicado(otroId); });
+        if (repository.buscarIdPorMotor(numeroMotor.trim()).filter(otroId -> otroId != id).isPresent())
+            throw new RegistrarMotocicletaUseCase.DatosInvalidos(Map.of(
+                "numeroMotor", "Este número de motor ya está registrado en otra moto."));
         boolean conservaCombinacion = actual.marca().equalsIgnoreCase(marca.trim())
             && actual.modelo().equalsIgnoreCase(modelo.trim()) && actual.color().equalsIgnoreCase(color.trim());
         if (!conservaCombinacion && !repository.combinacionRegistrada(marca.trim(), modelo.trim(), color.trim()))

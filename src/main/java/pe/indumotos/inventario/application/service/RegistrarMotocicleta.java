@@ -42,6 +42,8 @@ public class RegistrarMotocicleta implements RegistrarMotocicletaUseCase {
             throw ReglaNegocioException.conflicto("El registro de esta guía ya terminó.");
         String chasis = chasisCompleto.trim();
         repository.buscarIdPorChasis(chasis).ifPresent(id -> { throw new ChasisDuplicado(id); });
+        if (repository.buscarIdPorMotor(numeroMotor.trim()).isPresent())
+            throw new DatosInvalidos(Map.of("numeroMotor", "Este número de motor ya está registrado en otra moto."));
         if (!repository.combinacionRegistrada(marca.trim(), modelo.trim(), color.trim()))
             throw new DatosInvalidos(Map.of("modelo", "Selecciona una combinación registrada en el catálogo."));
         // Si otra persona registra el mismo chasis a la vez, el repositorio responde ChasisDuplicado.

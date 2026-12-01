@@ -63,6 +63,13 @@ public class JdbcMotocicletaRepository implements MotocicletaRepository {
     }
 
     @Override
+    public Optional<Long> buscarIdPorMotor(String numeroMotor) {
+        return jdbc.query("SELECT id_motocicleta FROM motocicleta " +
+            "WHERE upper(btrim(numero_motor)) = upper(btrim(?)) ORDER BY id_motocicleta LIMIT 1",
+            rs -> rs.next() ? Optional.of(rs.getLong(1)) : Optional.empty(), numeroMotor);
+    }
+
+    @Override
     public Motocicleta guardar(long llegadaId, String marca, String modelo, String color,
         String chasisCompleto, String numeroMotor, String dua, String itemDua,
         String creadorUsuario) {

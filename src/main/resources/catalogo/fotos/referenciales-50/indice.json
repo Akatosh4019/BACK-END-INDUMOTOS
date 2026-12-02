@@ -1,0 +1,134 @@
+[
+  {
+    "marca": "RONCO ELECTRICA",
+    "modelo": "FLEX 8.0",
+    "color": "NEGRO",
+    "archivo": "flex8-negro.png"
+  },
+  {
+    "marca": "RONCO ELECTRICA",
+    "modelo": "CITY 5,0",
+    "color": "GRIS",
+    "archivo": "city5-gris.png"
+  },
+  {
+    "marca": "RONCO ELECTRICA",
+    "modelo": "HICK 1.3",
+    "color": "NEGRO AMARILLO",
+    "archivo": "hick13-amarillo.png"
+  },
+  {
+    "marca": "RONCO ELECTRICA",
+    "modelo": "HICK 1.3",
+    "color": "NEGRO ROJO",
+    "archivo": "hick13-rojo.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "FLEX 8.0",
+    "color": "ROJO",
+    "archivo": "flex8-rojo.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "FLEX 10.0",
+    "color": "NEGRO",
+    "archivo": "flex10-negro.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "HICK 1.3",
+    "color": "NEGRO ROJO",
+    "archivo": "hick13-rojo.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "HICK 1.3",
+    "color": "NEGRO AMARILLO",
+    "archivo": "hick13-amarillo.png"
+  },
+  {
+    "marca": "RONCO ELECTRY",
+    "modelo": "FLEX 5.0",
+    "color": "ROJO",
+    "archivo": "flex5-rojo.png"
+  },
+  {
+    "marca": "RONCO ELECTRY",
+    "modelo": "FLEX 5.0",
+    "color": "NEGRO",
+    "archivo": "flex5-negro.png"
+  },
+  {
+    "marca": "RONCO ELECTRY",
+    "modelo": "HICK 1.3",
+    "color": "NEGRO ROJO",
+    "archivo": "hick13-rojo.png"
+  },
+  {
+    "marca": "RONCO ELECTRY",
+    "modelo": "HICK 1.3",
+    "color": "NEGRO AMARILLO",
+    "archivo": "hick13-amarillo.png"
+  },
+  {
+    "marca": "RONCO ELECTRY",
+    "modelo": "FLEX 10.0",
+    "color": "NEGRO",
+    "archivo": "flex10-negro.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "X-PLORER 200X",
+    "color": "ROJO BLANCO",
+    "archivo": "xplorer200-rojoblanco.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "X-PLORER 250V",
+    "color": "ROJO",
+    "archivo": "xplorer250-rojo.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "TR 150TERRA",
+    "color": "PLATA VERDE",
+    "archivo": "tr150terra-plataverde.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "TR 150RX",
+    "color": "ROJO",
+    "archivo": "tr150rx-rojo.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "TR 150RX",
+    "color": "NEGRO",
+    "archivo": "tr150rx-negro.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "TR 150ZX",
+    "color": "NEGRO ROJO",
+    "archivo": "tr150zx-negrorojo.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "TR 150ZX",
+    "color": "BLANCO ROJO",
+    "archivo": "tr150zx-blancorojo.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "VOLTRA 200R",
+    "color": "NEGRO ROJO",
+    "archivo": "voltra200-negrorojo.png"
+  },
+  {
+    "marca": "RONCO",
+    "modelo": "VOLTRA 200R",
+    "color": "NEGRO VERDE",
+    "archivo": "voltra200-negroverde.png"
+  }
+]
